@@ -1455,6 +1455,10 @@ export interface SeriesLabelOption<
     TCallbackDataParams extends CallbackDataParams = CallbackDataParams,
     TNuance extends {positionExtra: unknown} = {positionExtra: never}
 > extends LabelOption<TNuance> {
+    /** Opt in to a native HTMLText leaf on supported Canvas renderers. */
+    renderMode?: 'richText' | 'html'
+    /** Return a fresh, detached element. Return null to use formatter instead. */
+    htmlFormatter?: (params: TCallbackDataParams) => HTMLElement | null
     formatter?: string | LabelFormatterCallback<TCallbackDataParams>
 }
 

@@ -17,6 +17,7 @@
 * under the License.
 */
 import * as zrender from 'zrender/src/zrender';
+import {supportsHTMLText} from 'zrender/src/graphic/HTMLText';
 import {
     assert,
     each,
@@ -714,6 +715,11 @@ class ECharts extends Eventful<ECEventDefinition> {
         return this._zr;
     }
 
+    /** For non-lazy setOption. Does not wait for series animations or network fonts. */
+    whenHTMLTextReady(timeout = 2500): Promise<boolean> {
+        return this._disposed ? Promise.resolve(false) : this._zr.whenHTMLTextReady(timeout);
+    }
+
     isSSR(): boolean {
         return this._ssr;
     }
@@ -770,6 +776,8 @@ class ECharts extends Eventful<ECEventDefinition> {
             const ecModel = this._model = new GlobalModel();
             ecModel.scheduler = this._scheduler;
             ecModel.ssr = this._ssr;
+            ecModel.supportsHTMLText = !this._ssr && this._zr.painter.getType() === 'canvas'
+                && supportsHTMLText();
             ecModel.init(null, null, null, theme, this._locale, optionManager);
         }
 

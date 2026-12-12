@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<!--
+* Licensed to the Apache Software Foundation (ASF) under one
+* or more contributor license agreements.  See the NOTICE file
+* distributed with this work for additional information
+* regarding copyright ownership.  The ASF licenses this file
+* to you under the Apache License, Version 2.0 (the
+* "License"); you may not use this file except in compliance
+* with the License.  You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing,
+* software distributed under the License is distributed on an
+* "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+* KIND, either express or implied.  See the License for the
+* specific language governing permissions and limitations
+* under the License.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECharts · 原生 HTMLText</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f8;color:#192944;font:15px/1.6 system-ui,sans-serif}
+main{max-width:1024px;padding:clamp(18px,4vw,52px) 18px;margin:auto}
+header,nav,.tools,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+small{font:600 12px ui-monospace,monospace;letter-spacing:1px;color:#25615b}
+h1{font-size:clamp(23px,4vw,32px);font-weight:650;letter-spacing:-.5px;margin:6px 0 12px}
+p{margin:0 0 18px;color:#52637a}
+button{font:inherit;font-size:14px;cursor:pointer;padding:8px 13px;background:white;border:1px solid #c7d0da;color:#192944;border-radius:8px}
+button[aria-pressed=true]{background:#192944;color:white;border-color:#192944}
+button:disabled{opacity:.48;cursor:default}
+button:enabled:hover{border-color:#0c9986}
+section{border:1px solid #dce2e9;background:#fff;border-radius:16px;margin:12px 0 18px;overflow:hidden}
+.scroll{overflow-x:auto}#chart{width:100%;min-width:670px;height:385px}
+.caption{padding:20px 24px 0;font-weight:650;font-size:17px}
+.caption span{color:#627087;font-size:13px;font-weight:400;margin-left:10px}
+footer{padding:12px 24px;border-top:1px solid #e9edf2;font-size:13px;color:#52637a}
+#status{font-weight:550;color:#11675d}
+details{padding:10px 0;font-size:14px}summary{cursor:pointer;font-weight:600}
+code{font:13px/1.6 ui-monospace,monospace}
+#source{position:fixed;left:0;top:0;pointer-events:none;opacity:0}
+.badge{cursor:pointer;text-align:left;width:112px;height:59px;padding:6px 10px;border:1px solid #c4e4da;border-radius:11px;background:linear-gradient(115deg,#e6f7ef,#f2fafa);color:#115a50;font:600 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.badge.down{background:linear-gradient(115deg,#fff0e8,#fff7ef);border-color:#f2d6c8;color:#a03c1d}
+.badge>div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.badge b{color:#162e40;font-size:18px}
+.badge span{white-space:nowrap}.badge i{width:30px;flex-shrink:1;min-width:15px;height:4px;border-radius:8px;background:#13283d16;overflow:hidden}
+.badge i:before{content:'';display:block;background:currentColor;width:var(--fill);height:100%}
+.badge>div+div{margin-top:6px;font-size:11px;line-height:15px;font-weight:500}
+.badge:hover,.badge:focus-visible{border:2px solid #007a69;padding:5px 9px}
+.badge[data-picked]{background:#15375b;color:white;border-color:#15375b}
+.badge[data-picked] b{color:white}
+.badge[data-picked] i{background:#ffffff33}
+</style>
+<main>
+<small>ECHARTS 6.1　/　ZRENDER HTMLTEXT</small>
+<h1>画布里的可点击标签</h1>
+<p>点击柱顶标签，或用 Tab 和回车键选择。选中状态由按钮自身的 CSS 控制，图表无需重新设置数据。</p>
+<header><nav aria-label="标签模式"><button id="cssMode" aria-pressed="true">原生 HTMLText</button><button id="richMode" aria-pressed="false">普通标签</button></nav>
+<div class="tools"><button id="change">更新数据</button><button id="save" disabled>导出 PNG</button></div></header>
+<section>
+<div class="caption">各渠道新增用户<span>单位为人 · 模拟数据</span></div>
+<div class="scroll"><div id="chart" role="group" aria-label="新增用户柱状图"></div></div>
+<footer><span id="status" role="status">正在绘制</span><span id="info"></span></footer>
+</section>
+<details open><summary>绘制方式</summary>
+<p>每张卡片都是挂在当前 Canvas 图层上的原生按钮。浏览器完成 CSS 排版后，ZRender 按图元顺序调用 drawElementImage。普通标签和不支持该 API 的环境使用 formatter。导出时会合成图层，保留当前按钮的选中状态。</p>
+</details>
+</main>
+<script src="./echarts.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const chart=echarts.init($('chart'),null,{renderer:'canvas',devicePixelRatio:2});
+const supported=typeof CanvasRenderingContext2D.prototype.drawElementImage==='function'
+    && 'content' in HTMLCanvasElement.prototype;
+const names=['自然搜索','内容推荐','好友邀请','社交平台','直接访问'];
+const rows=[[[834,12,83],[658,-6,66],[920,18,92],[474,7,47],[552,-4,55]],
+            [[654,-8,65],[844,21,84],[777,-3,78],[592,15,59],[935,22,94]]];
+let index=0,version=0,html=supported;
+const delta=n=>(n>0?'+':'')+n+'%';
+function card([value,d,p]){
+ const root=document.createElement('button');
+ root.className=d>0?'badge':'badge down';
+ const line=document.createElement('div'), bar=document.createElement('div');
+ function part(parent,name,txt){const el=document.createElement(name);el.textContent=txt;parent.append(el);return el}
+ part(line,'b',value);part(line,'span',delta(d));
+ part(bar,'span','达成 '+p+'%');part(bar,'i','').style.setProperty('--fill',p+'%');
+ root.append(line,bar);return root;
+}
+
+
+async function update(){
+ const job=++version;
+ $('cssMode').disabled=!supported;
+ $('cssMode').setAttribute('aria-pressed',String(html));
+ $('richMode').setAttribute('aria-pressed',String(!html));
+ $('save').disabled=true;
+ $('status').textContent='正在绘制…';
+ const data=rows[index];
+ const option={animation:false,backgroundColor:'#ffffff',
+   grid:{top:30,left:58,right:20,bottom:50,outerBoundsMode:'none'},
+   xAxis:{type:'category',data:names,axisTick:{show:false},axisLine:{show:false},axisLabel:{margin:15,color:'#42526b',fontSize:13}},
+   yAxis:{type:'value',min:0,max:1250,interval:250,axisLabel:{color:'#65768b'},splitLine:{lineStyle:{color:'#e9edf2',type:'dashed'}}},
+   series:[{type:'bar',barMaxWidth:49,itemStyle:{color:'#466cbb',borderRadius:[6,6,0,0]},data:data.map(row=>row[0]),
+     label:{
+       show:true,position:'top',distance:10,
+       renderMode:html?'html':'richText',
+       formatter:({dataIndex:i})=>data[i][0]+' 人 · '+delta(data[i][1]),
+       htmlFormatter:({dataIndex:i})=>{
+          const button=card(data[i]);
+          button.setAttribute('aria-label',names[i]+'，新增 '+data[i][0]+' 人，目标达成 '+data[i][2]+'%');
+          button.setAttribute('aria-pressed','false');
+          button.onclick=()=>{
+            const selected=button.toggleAttribute('data-picked');
+            button.setAttribute('aria-pressed',String(selected));
+            $('status').textContent=(selected?'已选中':'已取消')+' · '+names[i]+' '+data[i][0]+' 人';
+          };
+          return button;
+       }
+     }}]};
+ chart.setOption(option,{notMerge:true});
+ const ready=await chart.whenHTMLTextReady();
+ if(job!==version)return;
+ const count=$('chart').querySelectorAll('canvas [drawable]').length;
+ $('status').textContent=!ready?'绘制超时，请重试':count?'点击任意卡片试试':supported?'普通文字标签':'浏览器未支持，使用普通文字';
+ $('info').textContent='数据组 '+(index+1)+' / 2　·　'+count+' 个 DOM 标签';
+ $('save').disabled=!ready;
+}
+$('cssMode').onclick=()=>{html=true;update()};
+$('richMode').onclick=()=>{html=false;update()};
+$('change').onclick=()=>{index=1-index;update()};
+$('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.download='native-html-text.png';
+ a.href=chart.getDataURL({type:'png',pixelRatio:2,backgroundColor:'#fff'});
+ a.click();
+};
+new ResizeObserver(()=>chart.resize()).observe($('chart'));
+update();
+</script>
+</html>

@@ -1,5 +1,7 @@
 # Apache ECharts
 
+> Experimental fork · [Native HTMLText demo, build instructions and limitations](./native-html-text/README.md). The checked-in upstream release bundles do not contain this feature.
+
 <a href="https://echarts.apache.org/">
     <img style="vertical-align: top;" src="./asset/logo.png?raw=true" alt="logo" height="50px">
 </a>

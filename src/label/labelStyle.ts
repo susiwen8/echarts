@@ -23,6 +23,8 @@ import Element, { ElementTextConfig } from 'zrender/src/Element';
 import Model from '../model/Model';
 import {
     LabelOption,
+    SeriesLabelOption,
+    CallbackDataParams,
     DisplayState,
     TextCommonOption,
     StatesOptionMixin,
@@ -247,6 +249,26 @@ function setLabelStyle<TLabelDataIndex>(
             normalModel, stateSpecified && stateSpecified.normal, opt, false, !isSetOnText
         );
         normalStyle.text = labelStatesTexts.normal;
+        if (normalModel.ecModel && normalModel.ecModel.supportsHTMLText && opt.labelFetcher) {
+            const model = normalModel as Model<SeriesLabelOption>;
+            if (model.get('renderMode') === 'html') {
+                const factory = model.get('htmlFormatter');
+                if (isFunction(factory)) {
+                    // Reuse the series' existing formatter dispatch (including dataset/encode,
+                    // raw indices and pie percentages). Keep formatter as the fallback string.
+                    opt.labelFetcher.getFormattedLabel(
+                        opt.labelDataIndex, 'normal', null, opt.labelDimIndex,
+                        (params: CallbackDataParams) => {
+                            const node = factory(params);
+                            if (node && node.nodeType === 1 && !node.parentNode) {
+                                normalStyle.html = node;
+                            }
+                            return labelStatesTexts.normal;
+                        }
+                    );
+                }
+            }
+        }
         if (!isSetOnText) {
             // Always create new
             targetEl.setTextConfig(createTextConfig(normalModel, opt, false));
