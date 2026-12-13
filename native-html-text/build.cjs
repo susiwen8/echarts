@@ -29,7 +29,10 @@ if (!zr) {
 }
 console.log('Building from', zr);
 const args = [
-    'src/echarts.all.ts', '--bundle', '--global-name=echarts', '--define:__DEV__=false',
+    // The installed ZRender package omits its tsconfig. Use the same class-field
+    // semantics for both source trees so declarations do not reset inherited styles.
+    'src/echarts.all.ts', '--bundle', '--tsconfig=tsconfig.json',
+    '--global-name=echarts', '--define:__DEV__=false',
     '--define:process.env.NODE_ENV="production"', '--alias:zrender=' + zr,
     '--outfile=native-html-text/echarts.js'
 ];
