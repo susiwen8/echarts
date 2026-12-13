@@ -445,6 +445,7 @@ export type EChartsInitOpts = {
     renderer?: RendererType,
     devicePixelRatio?: number,
     useDirtyRect?: boolean,
+    htmlText?: zrender.ZRenderInitOpt['htmlText'],
     useCoarsePointer?: boolean,
     pointerSize?: number,
     ssr?: boolean,
@@ -574,6 +575,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             height: opts.height,
             ssr: opts.ssr,
             useDirtyRect: retrieve2(opts.useDirtyRect, defaultUseDirtyRect),
+            htmlText: opts.htmlText,
             useCoarsePointer: retrieve2(opts.useCoarsePointer, defaultCoarsePointer),
             pointerSize: opts.pointerSize
         });
@@ -716,8 +718,13 @@ class ECharts extends Eventful<ECEventDefinition> {
     }
 
     /** For non-lazy setOption. Does not wait for series animations or network fonts. */
-    whenHTMLTextReady(timeout = 2500): Promise<boolean> {
-        return this._disposed ? Promise.resolve(false) : this._zr.whenHTMLTextReady(timeout);
+    whenHTMLTextReady(timeout?: number) {
+        if (this._disposed) {
+            // This opt-in API must preserve ZRender's promise contract after _zr is released.
+            // eslint-disable-next-line no-restricted-globals
+            return Promise.resolve(false);
+        }
+        return this._zr.whenHTMLTextReady(timeout == null ? undefined : timeout);
     }
 
     isSSR(): boolean {

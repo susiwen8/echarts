@@ -73,7 +73,7 @@ code{font:13px/1.6 ui-monospace,monospace}
 <script src="./echarts.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const chart=echarts.init($('chart'),null,{renderer:'canvas',devicePixelRatio:2});
+const chart=echarts.init($('chart'),null,{renderer:'canvas',devicePixelRatio:2,htmlText:{cache:'layer',willReadFrequently:true}});
 const supported=typeof CanvasRenderingContext2D.prototype.drawElementImage==='function'
     && 'content' in HTMLCanvasElement.prototype;
 const names=['自然搜索','内容推荐','好友邀请','社交平台','直接访问'];

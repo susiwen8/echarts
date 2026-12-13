@@ -1,0 +1,45 @@
+name: HTMLText browser tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/native-html-text']
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'test/label-html-text.html'
+      - 'native-html-text/**'
+      - 'package*.json'
+      - '.github/workflows/html-text.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chrome, chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Install test tools outside the project
+        run: |
+          npm install --prefix "$RUNNER_TEMP/html-text" --no-save esbuild@0.28.2 playwright@1.62.0
+          echo "$RUNNER_TEMP/html-text/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "NODE_PATH=$RUNNER_TEMP/html-text/node_modules" >> "$GITHUB_ENV"
+      - run: playwright install --with-deps ${{ matrix.engine }}
+      - name: Build candidate and verify the ECharts 6.1.0 reference
+        run: |
+          npm ci --ignore-scripts
+          ZRENDER_DIR="$PWD/node_modules/zrender" HTML_TEXT_ESBUILD="$(command -v esbuild)" npm run build:html-text
+          cp dist/echarts.min.js native-html-text/baseline.js
+          echo 'b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0  native-html-text/baseline.js' | sha256sum -c -
+      - run: node native-html-text/check.cjs ${{ matrix.engine }} --benchmark

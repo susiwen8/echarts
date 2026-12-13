@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8">
+<!--
+* Licensed to the Apache Software Foundation (ASF) under one
+* or more contributor license agreements.  See the NOTICE file
+* distributed with this work for additional information
+* regarding copyright ownership.  The ASF licenses this file
+* to you under the Apache License, Version 2.0 (the
+* "License"); you may not use this file except in compliance
+* with the License.  You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing,
+* software distributed under the License is distributed on an
+* "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+* KIND, either express or implied.  See the License for the
+* specific language governing permissions and limitations
+* under the License.
+-->
+<title>HTMLText / rich label benchmark</title>
+<label>Motion <select id="motion">
+    <option value="pan">Move together</option>
+    <option value="independent">Alternate directions</option>
+    <option value="sparse">Move one label</option>
+</select></label>
+<button id="start">Compare renderers</button>
+<div id="host" style="width:1000px;height:640px"></div>
+<pre id="metrics"></pre>
+<script src="./echarts.js"></script>
+<script>
+// Run in a foreground tab. FPS measures translation of existing leaves, not full setOption.
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+// The runner samples the live JS heap via CDP. Browsers may round performance.memory heavily.
+const heap = () => (window.readHeap ? window.readHeap() : null);
+const median = xs => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const profiles = {
+    richText: undefined,
+    html: undefined,
+    layer: {cache: 'layer', willReadFrequently: true},
+    bitmap: {cache: 'bitmap', willReadFrequently: true},
+    visualOnly: {cache: 'bitmap', willReadFrequently: true, interactive: false}
+};
+async function measure(count, profile, motion = 'pan') {
+    const mode = profile === 'richText' ? 'richText' : 'html';
+    const host = document.getElementById('host');
+    const before = await heap();
+    const chart = echarts.init(host, null, {devicePixelRatio: 1, htmlText: profiles[profile]});
+    const series = step => ({
+        type: 'scatter',
+        progressive: 0,
+        large: false,
+        symbolSize: 1,
+        data: Array.from({length: count}, (_, i) => [i % 100, Math.floor(i / 100), (i + step) % 10]),
+        label: {
+            show: true,
+            position: 'inside',
+            width: 9,
+            height: 12,
+            fontSize: 10,
+            renderMode: mode,
+            formatter: p => '{v|' + p.value[2] + '}',
+            rich: {v: {width: 9, height: 12, fontSize: 10}},
+            htmlFormatter(p) {
+                const el = document.createElement('span');
+                el.style.cssText = 'font:10px/12px sans-serif;text-align:center';
+                el.textContent = String(p.value[2]);
+                return el;
+            }
+        }
+    });
+    const option = {
+        animation: false,
+        grid: {left: 5, right: 5, top: 10, bottom: 10},
+        xAxis: {min: 0, max: 99, show: false},
+        yAxis: {min: 0, max: 49, show: false}
+    };
+    try {
+        const samples = [];
+        for (let i = 0; i < 4; i++) {
+            const input = {...option, series: [series(i)]};
+            await frame();
+            const t = performance.now();
+            chart.setOption(input);
+            if (!(await chart.whenHTMLTextReady(30000))) throw Error('timed out');
+            samples.push(performance.now() - t);
+        }
+        const zr = chart.getZr();
+        const leaves = zr.storage
+            .getDisplayList()
+            .filter(x => x.type === (mode === 'html' ? 'html-text' : 'tspan'));
+        if (leaves.length !== count) throw Error(mode + ' expected ' + count + ' leaves, found ' + leaves.length);
+        const active = motion === 'sparse' ? 1 : count;
+        const start = await frame();
+        let end;
+        for (let i = 0; i < 20; i++) {
+            for (let j = 0; j < active; j++) {
+                leaves[j].attr('x', motion === 'independent' ? (i + j) % 2 : i % 2);
+            }
+            zr.flush();
+            end = await frame();
+        }
+        const used = await heap();
+        return {
+            count,
+            profile,
+            motion,
+            initialMs: +samples[0].toFixed(1),
+            updateMedianMs: +median(samples.slice(1)).toFixed(1),
+            moveFPS: +(20000 / (end - start)).toFixed(1),
+            domCount: host.querySelectorAll('[drawable]').length,
+            jsHeapMiB: used == null ? null : +(used / 1048576).toFixed(1),
+            heapDeltaMiB: used == null ? null : +((used - before) / 1048576).toFixed(1)
+        };
+    } finally {
+        chart.dispose();
+    }
+}
+async function run(motion = document.getElementById('motion').value) {
+    const results = [];
+    const start = document.getElementById('start');
+    const metrics = document.getElementById('metrics');
+    start.disabled = true;
+    try {
+        // Exclude one-off initialization of the two renderers.
+        for (const profile of Object.keys(profiles)) await measure(10, profile, motion);
+        for (const count of [100, 500, 1000, 5000]) {
+            for (const profile of Object.keys(profiles)) {
+                const sample = await measure(count, profile, motion);
+                results.push(sample);
+                metrics.textContent = JSON.stringify(results, null, 2);
+            }
+        }
+        return results;
+    } finally {
+        start.disabled = false;
+    }
+}
+document.getElementById('start').onclick = () =>
+    run().catch(e => (document.getElementById('metrics').textContent += e.stack));
+</script>

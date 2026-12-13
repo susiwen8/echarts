@@ -58,3 +58,50 @@ if (await chart.whenHTMLTextReady()) {
 - 非 lazyUpdate 的 setOption 之后可等待 chart.whenHTMLTextReady(timeoutMs)，默认 2500 毫秒。返回值表示当前绘制是否完成，回退后没有等待项也会返回 true。超时或首次原生绘制失败返回 false。动画、异步字体和外部图片需另外等待。
 - 含 HTML 的画布导出会合成已有图层。提高导出倍率不会额外增加原始像素细节，建议初始化时指定目标倍率。
 - 当前覆盖普通系列标签，未扩展 axisLabel、图例和通用富文本语法。暂不支持独立的 emphasis HTML 模板、渐进渲染、虚拟图层交互和自动响应内容尺寸变化。大量标签需要另测性能。
+
+## 回归测试
+
+在仓库根目录安装项目依赖后，运行 `npm test -- --runInBand htmlText` 可单独验证标签工厂、模式切换、节点归属和 SVG / SSR 降级。执行上面的浏览器构建后，可使用以下入口。
+
+- [可视化与交互](../test/label-html-text.html?local) 使用 testHelper，验证鼠标悬停、点击、Tab、Enter 和双击选词。移除 local 参数可使用标准视觉回归工具选择的构建。
+- [强制降级](./test.html?fallback) 仅在测试页面内禁用原生 API，检查 formatter 输出及 HTML 工厂调用次数。
+- [像素对比](./test.html?baseline) 需要先准备下方的 6.1.0 参考包。在同一个浏览器中对普通和 rich 柱图标签进行完整 RGBA 比较，覆盖 DPR 1 和 2。
+- [性能基准](./benchmark.html) 请在前台标签页运行。预热后，分别测试 100、500、1000、5000 个固定尺寸散点标签，记录第一次 setOption 到就绪的耗时、三次数据更新的耗时中位数、连续移动已有图元 20 帧的帧率。不同设备的结果不作为通过阈值。
+
+已安装支持原生 API 的 Chrome 时，可从仓库根目录运行自动测试。
+
+```sh
+git show 6.1.0:dist/echarts.min.js > native-html-text/baseline.js
+npm run build:html-text
+tools=$(mktemp -d)
+npm install --prefix "$tools" --no-save playwright@1.62.0
+NODE_PATH="$tools/node_modules" node native-html-text/check.cjs chrome --benchmark
+```
+
+没有 6.1.0 标签的浅克隆可使用本分支未重新构建的 dist/echarts.min.js。CI 会校验参考包的 SHA-256。Chrome 任务要求走原生路径，并额外测试强制降级。其他任务依据引擎能力选择测试路径。Playwright WebKit 不能代替 Safari 真机验证。
+
+Chromium 自动测试在 25 轮创建、清空和销毁后触发 GC，检查 100 个包装节点与按钮的弱引用。基准测试通过 CDP 采样 GC 后的 JS 堆，不计 GPU 显存和浏览器原生内存。手动运行时没有 CDP，内存字段为 null。复制测试拦截 copy 事件并核对选区，不读取系统剪贴板。
+
+## 大量标签的动画
+
+在初始化时为原生 HTML 标签选择绘制方式。默认保留原有绘制路径。以下示例在需要原生交互和整组移动时复用独立图层。
+
+```js
+const chart = echarts.init(dom, null, {
+    renderer: 'canvas',
+    htmlText: {cache: 'layer', willReadFrequently: true}
+});
+```
+
+| 使用场景 | htmlText 配置 |
+| --- | --- |
+| 少量更新，保持原生绘制 | `{separateLayer: true}` |
+| 整体平移，保留按钮和选词 | `{cache: 'layer', willReadFrequently: true}` |
+| 独立移动，保留 DOM 命中 | `{cache: 'bitmap', willReadFrequently: true}` |
+| 纯展示，无需点击、键盘焦点或选词 | `{cache: 'bitmap', willReadFrequently: true, interactive: false}` |
+
+只拆分每个 zlevel 最上方连续的 HTML 标签。独立层会按变更范围选择局部重绘或全层重绘。完全离开视口的标签会解除 DOM 挂载，回到视口后重新挂载。数据格式化仍会执行，建议提供固定宽高。直接传入单张 Canvas 或者标签上方存在普通图元时，可能无法拆层。
+
+位图模式按 DPR 缓存，最多使用一张与标签层等大的图集，超过 16 兆像素时跳过图集。放不下的标签、旋转缩放、裁剪、DOM 内容变化或几何更新 API 不可用时，可回到原生绘制。标签透明度沿用原配置。缓存和 Canvas 上下文提示可能影响文字抗锯齿与亚像素显示，建议对目标浏览器实测。关闭 interactive 后，原生 DOM 节点会被设为 inert。
+
+[性能基准页](./benchmark.html) 可选择整组平移、相邻标签反向移动、仅移动一个标签，对比 richText、默认 HTML、整层缓存、交互图集和纯展示图集。移动帧率只统计 20 帧已有图元的更新。首次绘制、三次 setOption 更新中位数与内存单独列出。跨设备结果会有差异。

@@ -21,14 +21,21 @@
 <title>Native ECharts label regression tests</title>
 <div id="view" style="width:720px;height:400px"></div>
 <pre id="log"></pre>
+<script>
+// Simulate an older Canvas 2D implementation before the library performs its feature probe.
+if (new URLSearchParams(location.search).has('fallback')) {
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'drawElementImage', {value: undefined});
+}
+</script>
 <script src="./echarts.js"></script>
+<script src="./regression.js"></script>
 <script>
 const report = document.getElementById('log');
 function check(ok, name) {
     if (!ok) throw Error(name);
     report.textContent += 'PASS ' + name + '\n';
 }
-async function test() {
+async function test(native) {
     const root = document.getElementById('view');
     const chart = echarts.init(root, null, {devicePixelRatio:2});
     let calls = 0;
@@ -45,12 +52,14 @@ async function test() {
     const leaves = () => chart.getZr().storage.getDisplayList().filter(el => el.type === 'html-text');
     chart.setOption(opt);
     check(await chart.whenHTMLTextReady(), 'ready');
-    if (!calls) {
+    if (!native) {
+        const spans = chart.getZr().storage.getDisplayList().filter(el => el.type === 'tspan');
+        check(!calls && spans.some(el => el.style.text === '65'), 'formatter text without DOM factory');
         check(!root.querySelector('[drawable]') && !leaves().length, 'unsupported fallback');
         chart.dispose();
         return;
     }
-    check(leaves().length === 2 && leaves()[0] instanceof echarts.graphic.HTMLText, 'native leaves');
+    check(calls > 0 && leaves().length === 2 && leaves()[0] instanceof echarts.graphic.HTMLText, 'native leaves');
     const leaf = leaves()[0];
     const r = leaf.getBoundingRect();
     const [x,y] = leaf.transformCoordToGlobal(r.x+10,r.y+10);
@@ -87,5 +96,29 @@ async function test() {
         'SVG skips DOM factories');
     svg.dispose();
 }
-test().then(()=>report.textContent+='DONE').catch(e=>report.textContent+='FAIL '+e.stack);
+async function suite() {
+    const root = document.getElementById('view');
+    const native = 'content' in HTMLCanvasElement.prototype && typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function';
+    await test(native);
+    if (native) {
+        await seriesRegression(root);
+        await labelLayerRegression(root);
+        await lifecycle(root);
+    }
+    if (new URLSearchParams(location.search).has('baseline')) {
+        const candidate=window.echarts;
+        const script=document.createElement('script');
+        await new Promise((resolve,reject)=>{
+            script.onload=resolve;
+            script.onerror=()=>reject(Error('Build the upstream reference before using ?baseline'));
+            script.src='./baseline.js';
+            document.head.appendChild(script);
+        });
+        const baseline=window.echarts;
+        window.echarts=candidate;
+        check(baseline!==candidate && baseline.version==='6.1.0','independent upstream reference');
+        await legacyPixels(root,baseline);
+    }
+}
+suite().then(()=>report.textContent+='DONE').catch(e=>report.textContent+='FAIL '+e.stack);
 </script>
