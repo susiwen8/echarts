@@ -93,6 +93,7 @@ async function benchmark(page, session) {
         return (await session.send('Runtime.getHeapUsage')).usedSize;
     });
     await page.goto(url('benchmark.html'));
+    console.table(await page.evaluate(() => compareUpdates()));
     console.table(await page.evaluate(() => run()));
 }
 

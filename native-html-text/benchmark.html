@@ -25,6 +25,7 @@
     <option value="sparse">Move one label</option>
 </select></label>
 <button id="start">Compare renderers</button>
+<button id="updates">Compare 500 label updates</button>
 <div id="host" style="width:1000px;height:640px"></div>
 <pre id="metrics"></pre>
 <script src="./echarts.js"></script>
@@ -116,11 +117,66 @@ async function measure(count, profile, motion = 'pan') {
         chart.dispose();
     }
 }
+// Compare the same series and bitmap cache. Include layout, setOption and the native paint.
+async function measureUpdates(count, reuse, changeOne) {
+    const host = document.getElementById('host');
+    const chart = echarts.init(host, null, {devicePixelRatio: 1, htmlText: profiles.bitmap});
+    let calls = 0;
+    const label = {
+        show: true, renderMode: 'html', position: 'inside', width: 9, height: 12,
+        htmlVersion: reuse ? p => p.value[2] : undefined,
+        htmlFormatter(p, previous) {
+            calls++;
+            const el = (reuse && previous) || document.createElement('span');
+            el.style.cssText = 'font:10px/12px sans-serif;text-align:center';
+            el.textContent = String(p.value[2]);
+            return el;
+        }
+    };
+    const samples = [];
+    try {
+        for (let i = 0; i < 9; i++) {
+            const data = Array.from({length: count}, (_, j) =>
+                [j % 50, Math.floor(j / 50), changeOne && j === 0 ? i % 2 : j % 10]);
+            const option = {
+                animation: false, xAxis: {min: -1, max: 50}, yAxis: {min: -1, max: 10},
+                series: [{type: 'scatter', symbolSize: 1, progressive: 0, data, label}]
+            };
+            await frame();
+            calls = 0;
+            const start = performance.now();
+            chart.setOption(option);
+            if (!await chart.whenHTMLTextReady(30000)) throw Error('update timed out');
+            if (i >= 2) samples.push(performance.now() - start);
+            if (calls !== (i && reuse ? Number(changeOne) : count)) throw Error('unexpected factory count ' + calls);
+        }
+        return {count, reuse, changeOne, calls, updateMedianMs: +median(samples).toFixed(1)};
+    }
+    finally {
+        chart.dispose();
+    }
+}
+
+async function compareUpdates() {
+    if (!('content' in HTMLCanvasElement.prototype)
+        || typeof CanvasRenderingContext2D.prototype.drawElementImage !== 'function') {
+        throw Error('Native HTMLText is required for the DOM update comparison');
+    }
+    const results = [];
+    for (const changeOne of [false, true]) {
+        for (const reuse of [false, true]) {
+            results.push(await measureUpdates(500, reuse, changeOne));
+        }
+    }
+    return results;
+}
+
 async function run(motion = document.getElementById('motion').value) {
     const results = [];
     const start = document.getElementById('start');
     const metrics = document.getElementById('metrics');
-    start.disabled = true;
+    const updates = document.getElementById('updates');
+    start.disabled = updates.disabled = true;
     try {
         // Exclude one-off initialization of the two renderers.
         for (const profile of Object.keys(profiles)) await measure(10, profile, motion);
@@ -133,9 +189,24 @@ async function run(motion = document.getElementById('motion').value) {
         }
         return results;
     } finally {
-        start.disabled = false;
+        start.disabled = updates.disabled = false;
     }
 }
+document.getElementById('updates').onclick = async () => {
+    const start = document.getElementById('start');
+    const updates = document.getElementById('updates');
+    const metrics = document.getElementById('metrics');
+    start.disabled = updates.disabled = true;
+    try {
+        metrics.textContent = JSON.stringify(await compareUpdates(), null, 2);
+    }
+    catch (e) {
+        metrics.textContent = e.message;
+    }
+    finally {
+        start.disabled = updates.disabled = false;
+    }
+};
 document.getElementById('start').onclick = () =>
     run().catch(e => (document.getElementById('metrics').textContent += e.stack));
 </script>

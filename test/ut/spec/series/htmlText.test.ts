@@ -101,6 +101,79 @@ describe('HTML series labels', function () {
         expect(items[0].getBoundingRect()).toMatchObject({width: 70, height: 22});
     });
 
+    it('requires an explicit version to skip a callback and respects local keys', () => {
+        enable();
+        chart = createChart();
+        const factory = jest.fn((p: object, old?: HTMLElement) => old || document.createElement('button'));
+        render(factory);
+        const original = leaves()[0].style.html;
+        render(factory);
+        expect(factory).toHaveBeenCalledTimes(4);
+        expect(factory.mock.calls[2][1]).toBe(original);
+        const update = (key: string, version: number) => chart.setOption({
+            series: [{type: 'bar', label: {htmlKey: () => key, htmlVersion: version}}]
+        });
+        update('A', 0);
+        expect(factory).toHaveBeenCalledTimes(6);
+        expect(factory.mock.calls[4][1]).toBeUndefined();
+        const keyed = leaves()[0].style.html;
+        expect(leaves()[1].style.html).not.toBe(keyed);
+        update('A', 0);
+        expect(factory).toHaveBeenCalledTimes(6);
+        update('A', 1);
+        expect(factory.mock.calls[6][1]).toBe(keyed);
+        update('B', 1);
+        expect(factory.mock.calls[8][1]).toBeUndefined();
+        expect(leaves()[0].style.html).not.toBe(keyed);
+        const replacement = jest.fn(() => document.createElement('span'));
+        render(replacement);
+        expect(replacement).toHaveBeenCalledTimes(2);
+    });
+
+    it('isolates key, version and template errors and retries on the next update', () => {
+        enable();
+        chart = createChart();
+        const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        let failed = '';
+        const callback = (name: string) => (p: {dataIndex: number}) => {
+            if (p.dataIndex === 1 && failed === name) {
+                throw new Error(name);
+            }
+            return p.dataIndex;
+        };
+        const factory = (p: {dataIndex: number}) => {
+            callback('factory')(p);
+            return document.createElement('button');
+        };
+        try {
+            render(factory);
+            for (const name of ['key', 'version', 'factory']) {
+                failed = name;
+                chart.setOption({series: [{type: 'bar', label: {
+                    htmlKey: callback('key'), htmlVersion: (p: {dataIndex: number}) => name + callback('version')(p)
+                }}]});
+                expect(leaves()).toHaveLength(1);
+                failed = '';
+                render(factory);
+                expect(leaves()).toHaveLength(2);
+            }
+        }
+        finally {
+            warning.mockRestore();
+        }
+    });
+
+    it('cancels lazy waiters on timeout and disposal even with silent updates', async () => {
+        chart = createChart();
+        // Prevent the frame listener from consuming the pending option during this test.
+        chart.getZr().animation.off('frame');
+        chart.setOption({series: []}, {silent: true, lazyUpdate: true});
+        const pending = chart.whenHTMLTextReady(5000);
+        expect(await chart.whenHTMLTextReady(0)).toBe(false);
+        chart.dispose();
+        expect(await pending).toBe(false);
+    });
+
     it('accepts null per item and switches back to richText on merge', () => {
         enable();
         chart = createChart();

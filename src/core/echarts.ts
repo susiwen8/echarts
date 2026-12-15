@@ -469,6 +469,8 @@ class ECharts extends Eventful<ECEventDefinition> {
 
     private _zr: zrender.ZRenderType;
 
+    private _htmlReadyWaiters: ((updated: boolean) => void)[];
+
     private _dom: HTMLElement;
 
     private _model: GlobalModel;
@@ -643,6 +645,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             catch (e) {
                 this[IN_EC_CYCLE_KEY] = false;
                 this[PENDING_UPDATE] = null;
+                this._resolveHTMLUpdate(false);
                 throw e;
             }
 
@@ -717,14 +720,48 @@ class ECharts extends Eventful<ECEventDefinition> {
         return this._zr;
     }
 
-    /** For non-lazy setOption. Does not wait for series animations or network fonts. */
+    /** Wait for the pending option and its HTML paint within a single timeout budget. */
     whenHTMLTextReady(timeout?: number) {
         if (this._disposed) {
             // This opt-in API must preserve ZRender's promise contract after _zr is released.
             // eslint-disable-next-line no-restricted-globals
             return Promise.resolve(false);
         }
-        return this._zr.whenHTMLTextReady(timeout == null ? undefined : timeout);
+        if (!this[PENDING_UPDATE]) {
+            // dispatchAction normally applies emphasis, blur and selection on the next frame.
+            if (!this[IN_EC_CYCLE_KEY]) {
+                applyChangedStates(this);
+            }
+            return this._zr.whenHTMLTextReady(timeout == null ? undefined : timeout);
+        }
+        const budget = timeout == null ? 2500 : timeout;
+        const start = +(new Date());
+        // The public updated event is suppressed by silent updates.
+        // eslint-disable-next-line no-restricted-globals
+        return new Promise<boolean>(resolve => {
+            const waiters = this._htmlReadyWaiters || (this._htmlReadyWaiters = []);
+            const done = (updated: boolean) => {
+                clearTimeout(timer);
+                const remaining = budget - (+(new Date()) - start);
+                resolve(updated && !this._disposed && remaining >= 0
+                    ? this._zr.whenHTMLTextReady(remaining) : false);
+            };
+            const timer = setTimeout(() => {
+                waiters.splice(indexOf(waiters, done), 1);
+                done(false);
+            }, budget);
+            waiters.push(done);
+        });
+    }
+
+    private _resolveHTMLUpdate(updated: boolean) {
+        const waiters = this._htmlReadyWaiters;
+        if (waiters) {
+            this._htmlReadyWaiters = null;
+            for (let i = 0; i < waiters.length; i++) {
+                waiters[i](updated);
+            }
+        }
     }
 
     isSSR(): boolean {
@@ -814,6 +851,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             catch (e) {
                 this[PENDING_UPDATE] = null;
                 this[IN_EC_CYCLE_KEY] = false;
+                this._resolveHTMLUpdate(false);
 
                 throw e;
             }
@@ -1418,6 +1456,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             return;
         }
         this._disposed = true;
+        this._resolveHTMLUpdate(false);
 
         const dom = this.getDom();
         if (dom) {
@@ -2294,6 +2333,9 @@ class ECharts extends Eventful<ECEventDefinition> {
         };
 
         triggerUpdatedEvent = function (this: ECharts, silent): void {
+            if (!this[PENDING_UPDATE]) {
+                this._resolveHTMLUpdate(true);
+            }
             !silent && this.trigger('updated');
         };
 
@@ -2313,6 +2355,10 @@ class ECharts extends Eventful<ECEventDefinition> {
             zr.on('rendered', function (params: RenderedEventParam) {
 
                 ecIns.trigger('rendered', params);
+                // The canvas paint listener schedules the next render. Avoid a busy refresh loop.
+                if (zr.painter && zr.painter.hasPendingHTMLText && zr.painter.hasPendingHTMLText()) {
+                    return;
+                }
                 // The `finished` event should not be triggered repeatedly,
                 // so it should only be triggered when rendering indeed happens
                 // in zrender. (Consider the case that dispatchAction is keep

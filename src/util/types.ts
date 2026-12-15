@@ -1457,8 +1457,12 @@ export interface SeriesLabelOption<
 > extends LabelOption<TNuance> {
     /** Opt in to a native HTMLText leaf on supported Canvas renderers. */
     renderMode?: 'richText' | 'html'
-    /** Return a fresh, detached element. Return null to use formatter instead. */
-    htmlFormatter?: (params: TCallbackDataParams) => HTMLElement | null
+    /** Return a detached element, update and return the previous one, or return null for text. */
+    htmlFormatter?: (params: TCallbackDataParams, previous?: HTMLElement) => HTMLElement | null
+    /** Local identity within this label and state. Defaults to the raw data index. */
+    htmlKey?: (params: TCallbackDataParams) => string | number
+    /** Skip the same factory for an unchanged key and version. Omit to always call it. */
+    htmlVersion?: string | number | ((params: TCallbackDataParams) => string | number)
     formatter?: string | LabelFormatterCallback<TCallbackDataParams>
 }
 

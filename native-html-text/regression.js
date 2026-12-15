@@ -242,3 +242,117 @@ async function labelLayerRegression(root) {
         }
     }
 }
+
+async function reuseRegression(root) {
+    const chart = echarts.init(root, null, {htmlText: {cache: 'bitmap'}, devicePixelRatio: 1});
+    let calls = 0;
+    const data = Array.from({length: 500}, (_, i) => [1 + i % 25, 1 + Math.floor(i / 25)]);
+    function factory(p, previous) {
+        calls++;
+        const el = previous || document.createElement('button');
+        el.textContent = String(p.value[1]);
+        el.style.cssText = 'width:16px;height:12px;outline:none;border:none;border-radius:0;padding:0;font:9px sans-serif;background:'
+            + (p.value[1] === 0.5 ? '#ee4422' : '#005588');
+        return el;
+    }
+    const option = () => ({
+        animation: false,
+        xAxis: {min: 0, max: 26}, yAxis: {min: 0, max: 21},
+        series: [{
+            type: 'scatter', data, symbolSize: 2, itemStyle: {opacity: 1},
+            label: {
+                show: true, renderMode: 'html', width: 16, height: 12,
+                htmlKey: p => p.dataIndex, htmlVersion: p => p.value[1], htmlFormatter: factory
+            }
+        }]
+    });
+    const nodes = () => Array.from(root.querySelectorAll('[drawable] button'));
+    try {
+        let early = false;
+        let finished = 0;
+        chart.on('finished', () => {
+            early = early || chart.getZr().painter.hasPendingHTMLText();
+            finished++;
+        });
+        chart.setOption(option(), {lazyUpdate: true, silent: true});
+        const ready = await Promise.all([chart.whenHTMLTextReady(), chart.whenHTMLTextReady()]);
+        const original = nodes();
+        check(ready.every(Boolean) && original.length === 500 && calls === 500, 'silent lazy update + two waiters');
+        check(!early && finished > 0, 'finished waits for native paint');
+        const wrappers = original.map(el => el.parentElement);
+        original[0].focus();
+        calls = 0;
+        chart.setOption(option());
+        check(await chart.whenHTMLTextReady() && calls === 0, '500 unchanged versions skip all factories');
+        check(nodes().every((el, i) => el === original[i] && el.parentElement === wrappers[i])
+            && document.activeElement === original[0], '500 nodes and wrappers retain focus');
+        data[0] = [1, 0.5];
+        chart.setOption(option());
+        check(await chart.whenHTMLTextReady() && calls === 1 && original[0].textContent === '0.5'
+            && document.activeElement === original[0], 'one changed version updates one button in place');
+        const button = original[0];
+        const canvas = button.closest('canvas');
+        const bounds = button.getBoundingClientRect();
+        const layer = canvas.getBoundingClientRect();
+        const pixel = canvas.getContext('2d').getImageData(bounds.left - layer.left + 2, bounds.top - layer.top + 2, 1, 1);
+        check(pixel.data[0] === 238 && pixel.data[1] === 68, 'ready includes updated bitmap pixels ' + pixel.data);
+        chart.setOption(option(), {lazyUpdate: true});
+        const pending = chart.whenHTMLTextReady();
+        chart.dispose();
+        check(!await pending && !root.querySelector('[drawable]'), 'dispose cancels lazy paint');
+    }
+    finally {
+        if (!chart.isDisposed()) {
+            chart.dispose();
+        }
+    }
+}
+
+async function stateRegression(root) {
+    const chart = echarts.init(root);
+    const label = {show: true, renderMode: 'html', width: 80, height: 28, formatter: 'plain-{c}'};
+    let fail = true;
+    function factory(p) {
+        if (fail && p.dataIndex === 1) {
+            throw new Error('bad datum');
+        }
+        const node = makeButton(p);
+        node.dataset.state = p.status;
+        return node;
+    }
+    const state = {label: {htmlFormatter: factory}};
+    const option = {
+        ...bars([20, 60]),
+        stateAnimation: {duration: 0},
+        series: [{
+            type: 'bar', selectedMode: 'multiple', data: [20, 60],
+            label: {...label, htmlFormatter: factory},
+            emphasis: {...state, focus: 'self'}, select: state, blur: state
+        }]
+    };
+    try {
+        chart.setOption(option);
+        check(await chart.whenHTMLTextReady() && visibleLeaves(chart).length === 1
+            && chart.getZr().storage.getDisplayList().some(el => el.style.text === 'plain-60'),
+            'one failing factory falls back without aborting the series');
+        fail = false;
+        chart.setOption(option);
+        check(await chart.whenHTMLTextReady() && visibleLeaves(chart).length === 2, 'retry after failure');
+        for (const [type, expected] of [
+            ['highlight', 'blur,emphasis'], ['downplay', 'normal,normal'],
+            ['select', 'normal,select'], ['unselect', 'normal,normal']
+        ]) {
+            chart.dispatchAction({type, seriesIndex: 0, dataIndex: 0});
+            check(await chart.whenHTMLTextReady(), type + ' ready');
+            const states = visibleLeaves(chart).map(el => el.style.html.dataset.state).sort().join();
+            check(states === expected, type + ' state templates ' + states);
+        }
+        fail = true;
+        chart.setOption(option);
+        check(await chart.whenHTMLTextReady() && root.querySelectorAll('[drawable]').length === 1,
+            'failed update releases stale DOM');
+    }
+    finally {
+        chart.dispose();
+    }
+}

@@ -52,12 +52,56 @@ if (await chart.whenHTMLTextReady()) {
 
 ## 实现范围
 
-- 使用 series.label 的共享 setLabelStyle 流程，默认标签行为保持不变。htmlFormatter 收到系列格式化参数，需返回新的、未挂载的 HTMLElement。返回 null 时使用现有 formatter。字符串不作为 HTML 解析，外部文本请用 textContent 写入。
-- ZRender Text 保留宿主定位和布局接口，创建可直接绘制的 HTMLText 子图元。也可以通过 echarts.graphic.HTMLText 单独创建叶子。固定 width、height 能避免同步 DOM 测量。更改节点 CSS 可在原框内重绘，尺寸改变后应通过 setOption 重新布局。
+- 使用 series.label 的共享 setLabelStyle 流程，默认标签行为保持不变。htmlFormatter 收到系列格式化参数，首次调用需返回新的、未挂载的 HTMLElement，后续可返回传入的 previous 节点。返回 null 时使用现有 formatter。字符串不作为 HTML 解析，外部文本请用 textContent 写入。
+- ZRender Text 保留宿主定位和布局接口，创建可直接绘制的 HTMLText 子图元。也可以通过 echarts.graphic.HTMLText 单独创建叶子。固定 width、height 能避免同步 DOM 测量。未指定的宽高会随内容变化更新图元和父文本的边界。需要重新计算全图避让时仍应触发图表布局。
 - SVG、SSR 和缺少浏览器 API 时不会调用 HTML 工厂。首帧可能短暂显示普通文字。每个 DOM 节点归属一个实际 Canvas，交互元素宜放在最上层，其他图层可能截获事件。
-- 非 lazyUpdate 的 setOption 之后可等待 chart.whenHTMLTextReady(timeoutMs)，默认 2500 毫秒。返回值表示当前绘制是否完成，回退后没有等待项也会返回 true。超时或首次原生绘制失败返回 false。动画、异步字体和外部图片需另外等待。
+- setOption 或状态切换后可等待 chart.whenHTMLTextReady(timeoutMs)，默认 2500 毫秒，包含 lazyUpdate 和 silent 更新等待时间。finished 会等待当前 HTML 首次绘制。返回值表示当前绘制是否完成，回退后没有等待项也会返回 true。超时或首次原生绘制失败返回 false。动画、异步字体和外部图片需另外等待。
 - 含 HTML 的画布导出会合成已有图层。提高导出倍率不会额外增加原始像素细节，建议初始化时指定目标倍率。
-- 当前覆盖普通系列标签，未扩展 axisLabel、图例和通用富文本语法。暂不支持独立的 emphasis HTML 模板、渐进渲染、虚拟图层交互和自动响应内容尺寸变化。大量标签需要另测性能。
+- 当前覆盖普通系列标签，未扩展 axisLabel、图例和通用富文本语法。暂不支持渐进渲染和虚拟图层交互。
+
+## 增量更新与交互状态
+
+下面的 TypeScript 配置适用于使用稳定名称和数值的柱状图。把工厂函数定义在更新循环外，使每次更新传入相同的函数引用。
+
+```ts
+import type { BarSeriesOption } from 'echarts';
+
+const label: BarSeriesOption['label'] = {
+    show: true,
+    renderMode: 'html',
+    position: 'top',
+    formatter: '{b} {c}',
+    htmlKey: p => p.name,
+    htmlVersion: p => String(p.value),
+    htmlFormatter(p, previous) {
+        const button = previous ?? document.createElement('button');
+        button.textContent = p.name + ' ' + String(p.value);
+        return button;
+    }
+};
+const series: BarSeriesOption = {
+    type: 'bar',
+    data: [80, 120],
+    label,
+    emphasis: {
+        label: {
+            htmlFormatter(p) {
+                const strong = document.createElement('strong');
+                strong.textContent = '当前值 ' + String(p.value);
+                return strong;
+            }
+        }
+    }
+};
+chart.setOption({series: [series]}, {lazyUpdate: true});
+const painted = await chart.whenHTMLTextReady(2500);
+```
+
+- 复用范围是 ECharts 数据更新后保留的同一个标签和同一个状态。`htmlKey` 默认取原始数据索引。跨系列或重建图元时不会搬移节点。排序时请同时为数据设置稳定的 `id`。
+- `htmlVersion` 可以是字符串、数字或回调。只有工厂引用、键和显式版本都不变时，才跳过工厂。版本应覆盖内容、样式和事件依赖。省略版本时每次都调用工厂，仍可原地更新 `previous` 并返回它。避免重复注册监听器。
+- `emphasis.label`、`select.label` 和 `blur.label` 可单独配置工厂、键与版本。默认沿用普通状态的 HTML，指定 `renderMode: 'richText'` 可切回文字。独立模板在设置选项时创建，切换状态会替换挂载的节点。
+- HTML 工厂、键或版本回调抛错时，当前标签使用文字回退，下次更新重试。此保护仅覆盖新增的 HTML 回调。SVG、SSR 以及不支持该 API 的浏览器会跳过所有 HTML 回调。
+- 基准页面的 **Compare 500 label updates** 对比相同位图缓存配置下新建和复用节点的开销。每组预热两次，再取七次从 `setOption` 到绘制就绪的中位数。两种数据场景分别为全部不变和只改一个标签。时间受浏览器和机器负载影响，自动测试只对调用次数和渲染结果做断言。
 
 ## 回归测试
 
