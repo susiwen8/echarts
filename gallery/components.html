@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Components · ECharts · HTMLText</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="demo.css">
+  <script defer data-alternate="zh/" src="language.js"></script>
+  <script defer src="../echarts.js"></script>
+  <link rel="stylesheet" href="component-demos.css">
+  <script defer src="component-demos.js"></script>
+  <script defer src="component-sources.js"></script>
+  <script defer src="source-viewer.js"></script>
+</head>
+
+<body class="lab component-demos">
+<header><div class="wrap row">
+  <a class="brand" href="index.html"><img width="34" height="34" src="icon.svg" alt="">ECharts · HTMLText</a>
+  <nav><a href="index.html">Back to examples</a><a href="lab.html#components">Linked components</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro row">
+    <div><h1 id="headline">Components</h1><p id="hint"></p></div>
+    <div class="actions">
+      <div class="modes"><button id="native" aria-pressed="true">HTMLText</button>
+        <button id="plain" aria-pressed="false">Plain text</button></div>
+      <button class="primary" id="save" disabled>Export PNG</button>
+    </div>
+  </div>
+  <nav class="lab-tabs" aria-label="Components">
+    <a href="#calendar">calendar</a><a href="#matrix">matrix</a><a href="#geo">geo</a>
+    <a href="#legend">legend</a><a href="#angleAxis">angleAxis</a><a href="#gauge">gauge</a>
+  </nav>
+  <section>
+    <div class="toolbar row">
+      <h2 id="metric" aria-live="polite"></h2>
+      <button id="update"></button>
+    </div>
+    <div id="chart" role="group"></div>
+    <div class="metrics row"><span id="status" role="status"></span><span id="summary"></span><span>Sample data</span></div>
+  </section>
+  <div class="notes row"><p id="notice" role="status"></p>
+    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><span>View source</span></button>
+  </div>
+  <section id="sourcePanel" aria-label="Example source" hidden>
+    <div class="row source-head">
+      <div><button data-file="calendar.ts" aria-pressed="true">calendar.ts</button>
+        <button data-file="calendar.js">calendar.js</button><button data-file="calendar.css">calendar.css</button>
+        <button data-file="component-demos.ts">component-demos.ts</button></div>
+      <button id="copySource"><span role="status">Copy code</span></button>
+    </div>
+    <pre tabindex="0" aria-label="Source code"><code id="sourceCode"></code></pre>
+  </section>
+</main>
+</body>
+</html>
