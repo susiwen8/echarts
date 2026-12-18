@@ -143,6 +143,7 @@ import {
 import { resetCachePerECFullUpdate, resetCachePerECPrepare } from '../util/cycleCache';
 import globalDefault from '../model/globalDefault';
 import { decalVisualStageHandler } from '../visual/decal';
+import { getDevicePixelRatio } from 'zrender/src/config';
 
 declare let global: any;
 
@@ -313,6 +314,7 @@ export interface SetOptionOpts {
 export interface ResizeOpts {
     width?: number | 'auto', // Can be 'auto' (the same as null/undefined)
     height?: number | 'auto', // Can be 'auto' (the same as null/undefined)
+    devicePixelRatio?: number,
     animation?: AnimationOption
     silent?: boolean // by default false.
 };
@@ -956,9 +958,7 @@ class ECharts extends Eventful<ECEventDefinition> {
     }
 
     getDevicePixelRatio(): number {
-        return (this._zr.painter as CanvasPainter).dpr
-            /* eslint-disable-next-line */
-            || (env.hasGlobalWindow && window.devicePixelRatio) || 1;
+        return (this._zr.painter as CanvasPainter).dpr || getDevicePixelRatio();
     }
 
     /**
@@ -1052,7 +1052,7 @@ class ECharts extends Eventful<ECEventDefinition> {
         const url = this._zr.painter.getType() === 'svg'
             ? this.getSvgDataURL()
             : this.renderToCanvas(opts).toDataURL(
-                'image/' + (opts && opts.type || 'png')
+                'image/' + (opts.type || 'png')
             );
 
         each(excludesComponentViews, function (view) {
@@ -1075,6 +1075,10 @@ class ECharts extends Eventful<ECEventDefinition> {
             return;
         }
 
+        // `opts` is optional. Normalize it so the reads below and `getDataURL`
+        // can access its properties directly.
+        opts = opts || {};
+
         const isSvg = opts.type === 'svg';
         const groupId = this.group;
         const mathMin = Math.min;
@@ -1086,7 +1090,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             let right = -MAX_NUMBER;
             let bottom = -MAX_NUMBER;
             const canvasList: {dom: HTMLCanvasElement | string, left: number, top: number}[] = [];
-            const dpr = (opts && opts.pixelRatio) || this.getDevicePixelRatio();
+            const dpr = opts.pixelRatio || this.getDevicePixelRatio();
 
             each(instances, function (chart, id) {
                 if (chart.group === groupId) {
@@ -1166,7 +1170,7 @@ class ECharts extends Eventful<ECEventDefinition> {
                 });
                 zr.refreshImmediately();
 
-                return targetCanvas.toDataURL('image/' + (opts && opts.type || 'png'));
+                return targetCanvas.toDataURL('image/' + (opts.type || 'png'));
             }
         }
         else {
