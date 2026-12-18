@@ -77,14 +77,14 @@ for (const locale of ['', 'en/', 'zh/']) {
   }
   writePage('modes.html',modes);
   const sources={};
-  for (const file of ['index.html','benchmark.html','frameworks.html','series.html','source-viewer.js','demo.css']) {
+  for (const file of ['index.html','lab.html','benchmark.html','frameworks.html','series.html','source-viewer.js','demo.css']) {
     const source=read(file);
     if (file.endsWith('.html')) { writePage(file,source); continue; }
     if (file==='demo.css') sources[file]=source;
     writeFileSync(dir+file,source);
   }
   for (const file of ['language.js','icon.svg']) copyFileSync(file,dir+file);
-  for (const name of ['demo','scenes','avoidance','hosts','layout','native','viewport','templates','benchmark']) {
+  for (const name of ['demo','lab','scenes','avoidance','hosts','layout','native','viewport','templates','benchmark']) {
     const source=read(name+'.ts');
     const {outputText}=ts.transpileModule(source,{compilerOptions:{
       target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None,moduleDetection:ts.ModuleDetectionKind.Legacy

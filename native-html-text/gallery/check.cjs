@@ -4,6 +4,75 @@ const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
+async function checkLab(page, url) {
+    const ready = () => page.waitForSelector('#save:enabled');
+    const go = async scene => {
+        await page.click('.lab-tabs [href="#' + scene + '"]');
+        await page.waitForSelector('body[data-scene="' + scene + '"]');
+        await ready();
+    };
+    await page.goto(url + '#edit');
+    await ready();
+    assert.equal(await page.locator('#chart input').count(), 4);
+    const editor = page.locator('#chart input').first();
+    await editor.focus();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('95');
+    await page.keyboard.press('Enter');
+    await ready();
+    assert.match(await page.locator('#summary').innerText(), /302$/);
+    assert.ok(await editor.evaluate(node => document.activeElement === node));
+    await page.click('#reset');
+    await ready();
+    assert.equal(await editor.inputValue(), '64');
+
+    await go('market');
+    await page.click('#play');
+    const price = await page.locator('#metric').textContent();
+    await page.click('#step');
+    await ready();
+    assert.notEqual(await page.locator('#metric').textContent(), price);
+    assert.equal(await page.locator('#chart .lab-quote').count(), 1);
+    await go('org');
+    const manager = page.locator('button.lab-person').filter({hasText: 'Leo'});
+    await manager.focus();
+    await page.keyboard.press('Enter');
+    await ready();
+    assert.equal(await page.locator('#chart .lab-person').count(), 5);
+    assert.equal(await manager.getAttribute('aria-expanded'), 'false');
+    await page.click('#expand');
+    await ready();
+    assert.equal(await page.locator('#chart .lab-person').count(), 7);
+    await go('morph');
+    const tag = page.locator('#chart .lab-pill').nth(1);
+    await tag.focus();
+    await page.keyboard.press('Enter');
+    await ready();
+    for (const shape of ['pie', 'scatter', 'bar']) {
+        const result = await tag.evaluate(async node => {
+            const chart = echarts.getInstanceByDom(document.getElementById('chart'));
+            const series = i => chart.getModel().getSeriesByIndex(i);
+            const pos = () => series(1).getData().getItemGraphicEl(1).getComputedTransform()[4];
+            const start = pos();
+            node.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
+            const samples = [];
+            const deadline = performance.now() + 5000;
+            while (document.getElementById('save').disabled && performance.now() < deadline) {
+                await new Promise(requestAnimationFrame);
+                samples.push(pos());
+            }
+            const end = pos();
+            return [series(0).subType, series(0).isUniversalTransitionEnabled(),
+                samples.some(x => Math.abs(x - start) > 0.1 && Math.abs(x - end) > 0.1),
+                node.isConnected && document.activeElement === node, node.getAttribute('aria-pressed')];
+        });
+        assert.deepEqual(result, [shape, true, true, true, 'true']);
+    }
+    await page.click('#toggleSource');
+    assert.match(await page.locator('#sourceCode').textContent(), /universalTransition/);
+    console.log('PASS input focus, quote stepping, team expansion and three chart morphs');
+}
+
 async function checkTransitions(page, url) {
     await page.goto(url + '#bar');
     await page.waitForSelector('#status[data-mode="html"]');
@@ -31,10 +100,16 @@ async function checkTransitions(page, url) {
     assert.ok(result.ready, 'export is available after the last frame');
     assert.ok(result.moved, 'bar and label both pass through intermediate positions');
     await page.emulateMedia({reducedMotion: 'reduce'});
+    const unchanged = await page.locator('#chart [drawable]').nth(1).elementHandle();
     await page.click('#patch');
     await page.waitForSelector('#status[data-mode="html"]');
     assert.equal(await page.evaluate(() =>
         echarts.getInstanceByDom(document.getElementById('chart')).getOption().animation), false);
+    assert.ok(await unchanged.evaluate(node => node.isConnected));
+    assert.match(await page.locator('#stats').innerText(), /Drawn 1.*Reused 4/);
+    await page.click('#again');
+    await page.waitForSelector('#save:enabled');
+    assert.match(await page.locator('#stats').innerText(), /Drawn 0.*Reused 5/);
     await page.emulateMedia({reducedMotion: 'no-preference'});
     console.log('PASS data transition, label motion and reduced motion');
 }
@@ -48,6 +123,7 @@ async function run() {
         page.on('pageerror', error => errors.push(error.message));
         const url = file => pathToFileURL(path.resolve(__dirname,'site',file)).href;
         await checkTransitions(page, url('index.html'));
+        await checkLab(page, url('lab.html'));
         const children = page.locator('#chart canvas [drawable]');
         const wait = async (expected) => page.waitForFunction(n =>
             document.querySelectorAll('#chart canvas [drawable]').length === n,expected);

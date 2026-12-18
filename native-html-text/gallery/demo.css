@@ -466,3 +466,49 @@ button.counter:focus-visible { outline:3px solid #ffdb78; outline-offset:-4px }
   header nav { justify-content:flex-start; gap:6px 12px }
   header nav .language { margin-left:auto }
 }
+
+/* Interactive HTML labels */
+header nav { flex-wrap: wrap; justify-content: flex-end; gap: 8px 16px }
+header .row { padding-block: 10px }
+header .brand { flex-shrink: 0 }
+.lab .toolbar { min-height: 68px; flex-wrap: wrap; padding-block: 12px }
+.lab-tabs { gap: 20px; flex-wrap: wrap; margin-bottom: 16px }
+.lab-tabs a { padding-block: 6px; font-weight: 600; border-bottom: 2px solid transparent }
+.lab-tabs a[aria-current], .lab button[aria-pressed=true] { color: var(--accent); border-color: currentColor }
+.lab .metrics { flex-wrap: wrap; font-variant-numeric: tabular-nums }
+.lab #fallback:not([hidden]) { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding: 12px }
+.lab #fallback input { display: block }
+.lab-input, .lab-quote, .lab-person, .lab-pill {
+  background: white; border: 1px solid #ced5e8; border-radius: 10px; color: #18213e;
+  font: 600 14px/1.35 system-ui; font-variant-numeric: tabular-nums; margin: 0;
+}
+.lab-input { width: 68px; height: 36px; padding: 5px; text-align: center; color: #3730a3 }
+.lab-quote { width: 80px; display: grid; text-align: center; gap: 3px; padding-block: 6px }
+.lab-quote span { color: #007257; background: #e3f9f2; font-size: 12px; padding: 3px }
+.lab-quote[data-trend=down] span { color: #b01b41; background: #ffe6ed }
+.lab-person { display: flex; gap: 9px; width: 146px; height: 66px; align-items: center; padding: 10px; text-align: left }
+.lab-person b { color: white; border-radius: 50%; width: 30px; line-height: 30px; text-align: center }
+.lab-person strong, .lab-person small { display: block; padding: 0 }
+.lab-person small { color: #59657d; font-size: 11px }
+.lab-person i { color: var(--accent); margin-left: auto; font: 600 17px system-ui }
+.lab-pill { width: 70px; height: 32px; justify-content: center; padding: 0; color: var(--tone); border: 2px solid var(--tone) }
+.lab .lab-pill[aria-pressed=true] { background: var(--tone); color: white; border-color: var(--tone) }
+.lab-input:focus, .lab-person:focus-visible, .lab-pill:focus-visible { outline: 3px solid #ffbe46; outline-offset: -4px }
+@media (max-width: 760px) {
+  header .row { flex-wrap: wrap }
+  header nav { justify-content: flex-start }
+  .lab header nav a:first-child { display: flex }
+  .lab-tabs { gap: 6px 14px }
+  .lab .actions { gap: 5px; flex-wrap: wrap; justify-content: center }
+  .lab .actions button { padding: 6px 9px }
+  .lab-person { width: 88px; height: 60px; padding: 5px; gap: 2px; justify-content: center }
+  .lab-person b { display: none }
+  .lab-person small { font-size: 10px }
+  .lab-person i { margin-left: 2px }
+  .lab-person:not(button) { width: 66px }
+  .lab-pill, .lab-input { width: 58px; font-size: 12px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lab-quote span { animation: tick-in .42s ease-out }
+  @keyframes tick-in { from { opacity: .45; transform: translateY(3px) } }
+}

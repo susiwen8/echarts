@@ -23,6 +23,12 @@ bundle or DOM overlay is used.
 - The modes page uses ZRender directly. Its sample policy chooses between
   live HTMLText and image snapshots. It does not add a mode option to ZRender.
 
+## Live demos
+
+Try [editable bars](https://susiwen8.github.io/echarts/gallery/lab.html#edit), a [simulated stock feed](https://susiwen8.github.io/echarts/gallery/lab.html#market), an [expandable team](https://susiwen8.github.io/echarts/gallery/lab.html#org) and [chart morphs](https://susiwen8.github.io/echarts/gallery/lab.html#morph). Edit a quarterly target with Enter, or use Escape to cancel. The stock feed runs locally and pauses while the page is hidden.
+
+The morph example uses ECharts Universal Transition for paths and a persistent scatter series for the HTML controls. Focus a label and press Left or Right to keep the same button while changing chart types. The example computes the label positions for these three layouts. Browsers without live drawing get ordinary chart text and controls below the chart.
+
 ## Build and verify
 
 Use Node 22 and sibling checkouts named `echarts` and `zrender` on

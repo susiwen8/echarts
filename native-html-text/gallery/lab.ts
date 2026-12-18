@@ -1,0 +1,353 @@
+// A real ECharts series owns each label. No absolutely positioned DOM overlay.
+(() => {
+  const byId = (id: string) => document.getElementById(id)!;
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    node.textContent = text;
+    return node;
+  };
+  const api = (window as unknown as {echarts: typeof import('echarts')}).echarts;
+  const host = byId('chart');
+  const save = byId('save') as HTMLButtonElement;
+  const actions = byId('actions');
+  const summary = byId('summary');
+  const fallback = byId('fallback');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  type LabParams = {name: string; dataIndex: number};
+  type Factory = (p: LabParams, previous?: HTMLElement) => HTMLElement;
+  function label(htmlFormatter: Factory) {
+    return {show: true, renderMode: 'html', htmlFormatter, htmlKey: (p: LabParams) => p.name};
+  }
+  async function ready() {
+    if (!await chart.whenHTMLTextReady(5000)) throw Error('HTMLText paint timeout');
+    return !!host.querySelector('canvas [drawable]');
+  }
+  const chart = api.init(host, null, {renderer: 'canvas', devicePixelRatio: 2});
+  const palette = ['#5247dc', '#008572', '#cb6629', '#9961d9'];
+  const splitLine = {lineStyle: {color: '#e6eaf3', type: 'dashed'}};
+  const scenes = ['edit', 'market', 'org', 'morph'];
+  let scene = '';
+  let revision = 0;
+  let timer = 0;
+  let playing = !reduced.matches;
+  let shape = 'bar';
+  const narrow = () => chart.getWidth() < 600;
+
+  function action(text: string, run: () => void, id: string, parent = actions) {
+    const button = el('button', '', text);
+    button.id = id;
+    button.onclick = run;
+    parent.append(button);
+    return button;
+  }
+  function heading(title: string, hint: string) {
+    byId('headline').textContent = title;
+    byId('hint').textContent = hint;
+    host.setAttribute('aria-label', title);
+  }
+
+  // An edit commits on Enter or change. Keep the active input and selection.
+  const initial = [64, 87, 48, 72];
+  const values = initial.slice();
+  const quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
+  function editor(i: number, previous?: HTMLElement) {
+    const input = previous instanceof HTMLInputElement ? previous : el('input', 'lab-input');
+    if (!previous) input.type = 'number';
+    input.min = '0';
+    input.max = '100';
+    input.step = '1';
+    input.setAttribute('aria-label', quarters[i] + ' · 目标值');
+    if (input.value !== String(values[i])) input.value = String(values[i]);
+    const commit = () => {
+      if (input.value === '' || !input.validity.valid) {
+        input.value = String(values[i]);
+        byId('notice').textContent = '请输入 0 到 100 之间的整数。';
+        return;
+      }
+      if (input.valueAsNumber === values[i]) return;
+      values[i] = input.valueAsNumber;
+      byId('notice').textContent = quarters[i] + ' → ' + values[i];
+      void render();
+    };
+    input.onchange = commit;
+    input.onkeydown = event => {
+      if (event.key === 'Enter') { event.preventDefault(); commit(); }
+      if (event.key === 'Escape') input.value = String(values[i]);
+    };
+    return input;
+  }
+  const editLabel: Factory = (p, old) => editor(p.dataIndex, old);
+  function editOption() {
+    byId('metric').textContent = '季度目标';
+    summary.textContent = '合计 ' + values.reduce((a, b) => a + b, 0);
+    return {
+      grid: {top: 68, bottom: 44, left: 42, right: 12, outerBoundsMode: 'none'},
+      xAxis: {type: 'category', data: quarters, axisTick: {show: false}},
+      yAxis: {type: 'value', min: 0, max: 100, interval: 25, splitLine},
+      series: [{id: 'goals', type: 'bar', barWidth: '48%', barMaxWidth: 88,
+        data: values.map((value, i) => ({id: quarters[i], name: quarters[i], value,
+          itemStyle: {color: palette[i], borderRadius: [8, 8, 0, 0]}})),
+        label: {...label(editLabel), position: 'top', distance: 10, formatter: '{c}'}}]
+    };
+  }
+
+  // Deterministic ticks let both implementations replay the same price path.
+  const price = (t: number) => +(124 + 2.4 * Math.sin(t / 4) + 0.8 * Math.cos(t * 1.7)
+    + 1.1 * Math.sin(t / 9)).toFixed(2);
+  let tick = 32;
+  const quote: Factory = (_, previous) => {
+    const card = previous || el('div', 'lab-quote');
+    const delta = price(tick) - price(tick - 1);
+    card.dataset.trend = delta >= 0 ? 'up' : 'down';
+    card.replaceChildren(el('strong', '', '$' + price(tick).toFixed(2)),
+      el('span', '', (delta >= 0 ? '▲ +' : '▼ ') + delta.toFixed(2)));
+    return card;
+  };
+  function marketOption() {
+    const data = Array.from({length: 32}, (_, i) => [i, price(tick - 31 + i)]);
+    const color = price(tick) >= price(tick - 1) ? '#008572' : '#c33756';
+    byId('metric').textContent = 'NOVA  ·  $' + price(tick).toFixed(2);
+    byId('play').textContent = playing ? '暂停' : '播放';
+    summary.textContent = '模拟数据 · ' + (tick - 31) + '–' + tick;
+    return {
+      grid: {left: 44, right: narrow() ? 91 : 120, top: 34, bottom: 42, outerBoundsMode: 'none'},
+      xAxis: {type: 'value', min: 0, max: 31, interval: narrow() ? 15 : 5,
+        axisLabel: {showMaxLabel: false, formatter: (x: number) => 'T−' + (31 - x)}},
+      yAxis: {type: 'value', min: 119, max: 129, interval: 2, splitLine},
+      series: [
+        {id: 'prices', type: 'line', data, showSymbol: false, lineStyle: {width: 3, color},
+          areaStyle: {color: new api.graphic.LinearGradient(0, 0, 0, 1,
+            [{offset: 0, color: color + '42'}, {offset: 1, color: color + '03'}])}},
+        {id: 'latest', type: 'scatter', symbolSize: 10,
+          data: [{name: 'NOVA', id: 'last', value: data[31]}], itemStyle: {color, opacity: 1},
+          label: {...label(quote), position: 'right', distance: 6, formatter: () => '$' + price(tick).toFixed(2)}}
+      ]
+    };
+  }
+
+  // Fixed employee IDs survive branch collapse and expansion.
+  const staff = [
+    ['Mia', '总经理'], ['Leo', '工程'], ['Ada', '设计'],
+    ['Ray', '前端'], ['Eva', '后端'], ['Sam', '品牌'], ['Ivy', '产品']
+  ];
+  const open = new Set([0, 1, 2]);
+  function toggle(i: number) {
+    if (open.has(i)) open.delete(i); else open.add(i);
+    void render();
+  }
+  const person: Factory = ({name}, old) => {
+    const i = staff.findIndex(pair => pair[0] === name);
+    const card = old || el(i < 3 ? 'button' : 'div', 'lab-person');
+    const info = el('span', '');
+    info.append(el('strong', '', name), el('small', '', staff[i][1]));
+    const avatar = el('b', '', name[0]);
+    avatar.style.background = palette[i % 4];
+    card.replaceChildren(avatar, info);
+    if (i < 3) {
+      card.setAttribute('aria-expanded', String(open.has(i)));
+      card.append(el('i', '', open.has(i) ? '−' : '+'));
+      card.onclick = () => toggle(i);
+    }
+    return card;
+  };
+  function orgOption() {
+    const coords = [[50, 87], [25, 53], [75, 53], [12.5, 17], [37.5, 17], [62.5, 17], [87.5, 17]];
+    const nodes = staff.map(([name], i) => ({name, value: coords[i], id: name, i}))
+      .filter(({i}) => !i || (open.has(0) && (i < 3 || open.has(i < 5 ? 1 : 2))));
+    const lines = nodes.slice(1).map(({i, value: [x, y]}) => {
+      const [px, py] = coords[Math.floor((i - 1) / 2)];
+      const mid = (y + py) / 2;
+      return {coords: [[px, py], [px, mid], [x, mid], [x, y]]};
+    });
+    byId('metric').textContent = '产品团队';
+    summary.textContent = '可见成员 ' + nodes.length + ' / 7';
+    return {...plane(), series: [
+      {id: 'links', type: 'lines', coordinateSystem: 'cartesian2d', polyline: true,
+        silent: true, data: lines, lineStyle: {width: 2, color: '#b2b9d6', opacity: 1}},
+      {...anchors(), data: nodes, label: {...label(person), position: 'inside', color: '#17213e',
+        formatter: ({name}: LabParams) => name + '\n' + staff.find(s => s[0] === name)![1]}}
+    ]};
+  }
+
+  function plane() {
+    const axis = {type: 'value', min: 0, max: 100, show: false};
+    return {grid: {top: 0, bottom: 0, left: 0, right: 0, outerBoundsMode: 'none'},
+      xAxis: {...axis}, yAxis: {...axis}};
+  }
+  function anchors() {
+    return {id: 'labels', type: 'scatter', symbolSize: 1, z: 10, clip: false,
+      itemStyle: {color: 'transparent', opacity: 1}, emphasis: {disabled: true}};
+  }
+  const shapes = ['bar', 'pie', 'scatter'];
+  const shares = [32, 26, 18, 24];
+  const names = ['A', 'B', 'C', 'D'];
+  let selected = 0;
+  const badge: Factory = ({dataIndex: i}, old) => {
+    const node = old || el('button', 'lab-pill', names[i] + ' ' + shares[i] + '%');
+    node.style.setProperty('--tone', palette[i]);
+    node.setAttribute('aria-pressed', String(selected === i));
+    node.onclick = () => { selected = i; void render(); };
+    node.onkeydown = event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      const direction = event.key === 'ArrowLeft' ? -1 : 1;
+      shape = shapes[(shapes.indexOf(shape) + direction + shapes.length) % shapes.length];
+      void render();
+    };
+    return node;
+  };
+  function morphOption() {
+    const w = chart.getWidth(), h = chart.getHeight();
+    const radius = Math.min(w, h) * .42;
+    const xy = shares.map((v, i) => [12.5 + 25 * i, v * 2.5]);
+    const points = [[16, 28], [39, 72], [62, 40], [84, 62]];
+    const seriesData = shares.map((v, i) => ({
+      id: names[i], name: names[i], itemStyle: {color: palette[i], opacity: 1},
+      value: shape === 'pie' ? v : shape === 'bar' ? xy[i] : points[i]
+    }));
+    // UniversalTransition morphs paths. A second, persistent scatter series
+    // interpolates label centers on the same clock without reparenting inputs.
+    let start = 0;
+    const data = shares.map((v, i) => {
+      const angle = (start + v / 2) * Math.PI / 50;
+      start += v;
+      const pie = [50 + 72 * radius * Math.sin(angle) / w, 50 + 72 * radius * Math.cos(angle) / h];
+      const bar = [xy[i][0], xy[i][1] + 7];
+      return {name: names[i], id: names[i], value: shape === 'pie' ? pie : shape === 'bar' ? bar : points[i]};
+    });
+    byId('metric').textContent = '渠道占比';
+    summary.textContent = '已选 ' + names[selected] + ' · ' + shares[selected] + '%';
+    actions.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.id === shape)));
+    const geometry = shape === 'pie' ? {radius: [radius * .44, radius], center: ['50%', '50%'],
+      label: {show: false}, labelLine: {show: false}}
+      : shape === 'bar' ? {barWidth: Math.min(100, w * .15)}
+      : {symbolSize: (_: unknown, p: LabParams) => Math.min(w * .23, shares[p.dataIndex] * 3.9)};
+    return {...plane(), series: [
+      {id: 'distribution', type: shape, universalTransition: true, data: seriesData, ...geometry},
+      {...anchors(), data, label: {...label(badge), position: 'inside', color: '#17213e',
+        formatter: (p: LabParams) => p.name + ' ' + shares[p.dataIndex] + '%'}}
+    ]};
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (scene === 'market' && playing && !document.hidden) {
+      timer = window.setTimeout(() => { tick++; void render(); }, 1250);
+    }
+  }
+  function plainControls() {
+    if (scene === 'edit') {
+      quarters.forEach((name, i) => {
+        const field = el('label', '', name);
+        field.append(editor(i));
+        fallback.append(field);
+      });
+    } else if (scene === 'org') {
+      staff.slice(0, 3).forEach(([name], i) => {
+        action(name, () => toggle(i), 'team-' + i, fallback);
+      });
+    } else if (scene === 'morph') {
+      names.forEach((name, i) => {
+        action(name, () => { selected = i; void render(); }, 'pick-' + name, fallback);
+      });
+    }
+  }
+  function syncFallback(live: boolean) {
+    fallback.hidden = live || scene === 'market';
+    if (fallback.hidden) { fallback.replaceChildren(); return; }
+    if (!fallback.childElementCount) plainControls();
+    if (scene === 'edit') {
+      fallback.querySelectorAll('input').forEach((node, i) => editor(i, node));
+    } else if (scene === 'org') {
+      fallback.querySelectorAll('button').forEach((node, i) => {
+        node.hidden = i > 0 && !open.has(0);
+        node.setAttribute('aria-expanded', String(open.has(i)));
+        node.textContent = staff[i][0] + (open.has(i) ? ' −' : ' +');
+      });
+    } else {
+      fallback.querySelectorAll('button').forEach((node, i) =>
+        node.setAttribute('aria-pressed', String(selected === i)));
+    }
+  }
+  async function render(reset = false) {
+    clearTimeout(timer);
+    const job = ++revision;
+    save.disabled = true;
+    host.setAttribute('aria-busy', 'true');
+    const next = scene === 'edit' ? editOption() : scene === 'market' ? marketOption()
+      : scene === 'org' ? orgOption() : morphOption();
+    const duration = scene === 'market' ? 350 : scene === 'morph' ? 850 : 450;
+    try {
+      chart.setOption({...next, backgroundColor: '#fff', aria: {enabled: true,
+        label: {description: byId('headline').textContent + ' · ' + summary.textContent}},
+        animation: !reduced.matches, animationDuration: 0,
+        animationDurationUpdate: duration, animationEasingUpdate: 'cubicInOut'
+      } as import('echarts/option').EChartsOption, {notMerge: reset});
+      while (job === revision && !chart.getZr().animation.isFinished()) {
+        await new Promise(requestAnimationFrame);
+      }
+      if (job !== revision) return;
+      const live = await ready();
+      if (job !== revision) return;
+      syncFallback(live);
+      byId('status').textContent = live ? 'HTML-in-Canvas' : '普通文字';
+      save.disabled = false;
+      schedule();
+    } catch (error) {
+      if (job === revision) byId('notice').textContent = String(error);
+    } finally {
+      if (job === revision) host.setAttribute('aria-busy', 'false');
+    }
+  }
+  function switchScene() {
+    const hash = location.hash.slice(1);
+    scene = scenes.includes(hash) ? hash : 'edit';
+    document.body.dataset.scene = scene;
+    document.querySelectorAll<HTMLAnchorElement>('.lab-tabs a').forEach(a => {
+      if (a.hash === '#' + scene) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    actions.replaceChildren();
+    fallback.replaceChildren();
+    fallback.hidden = true;
+    byId('notice').textContent = '';
+    if (scene === 'edit') {
+      heading('编辑数值', '修改柱顶的数值，按回车确认。按 Esc 撤销输入。');
+      action('重置', () => { values.splice(0, 4, ...initial); void render(); }, 'reset');
+    } else if (scene === 'market') {
+      heading('模拟行情', '虚构股票的最近 32 个报价，暂停后可逐笔查看。');
+      action('暂停', () => {
+        playing = !playing;
+        byId('play').textContent = playing ? '暂停' : '播放';
+        schedule();
+      }, 'play');
+      action('下一笔', () => { playing = false; tick++; void render(); }, 'step');
+    } else if (scene === 'org') {
+      heading('团队架构', '点击主管卡片展开或收起团队，也可以用 Tab 和回车操作。');
+      action('全部展开', () => { open.add(0).add(1).add(2); void render(); }, 'expand');
+      action('收起', () => { open.clear(); void render(); }, 'collapse');
+    } else {
+      heading('形态切换', '选中标签后切换图形。聚焦标签时，也可按左右方向键切换。');
+      shapes.forEach((kind, i) => {
+        action(['柱状图', '环形图', '散点图'][i], () => {
+          if (shape !== kind) { shape = kind; void render(); }
+        }, kind);
+      });
+    }
+    chart.resize({silent: true});
+    void render(true);
+  }
+  save.onclick = () => {
+    const a = el('a', '');
+    a.href = chart.getDataURL({type: 'png', backgroundColor: '#fff', pixelRatio: 2});
+    a.download = 'echarts-' + scene + '.png';
+    a.click();
+  };
+  window.addEventListener('hashchange', switchScene);
+  window.addEventListener('resize', () => { chart.resize({silent: true}); void render(); });
+  document.addEventListener('visibilitychange', schedule);
+  window.addEventListener('pagehide', () => { clearTimeout(timer); revision++; });
+  window.addEventListener('pageshow', event => { if (event.persisted) void render(); });
+  switchScene();
+})();
