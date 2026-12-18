@@ -7,7 +7,7 @@ const chart = charts.init($('chart'), null, { renderer: 'canvas', devicePixelRat
 const supported = 'content' in HTMLCanvasElement.prototype &&
     typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function';
 const examples = {
-    bar: ['Bar', 'New users by channel', 'Users', 'Hover over or click a bar to see label states. Editing the first item redraws only its four states.'],
+    bar: ['Bar', 'New users by channel', 'Users', 'Hover over or click a bar to see label states. Editing the first item preserves the other four label nodes.'],
     pie: ['Donut', 'Acquisition channels', 'Share', 'Labels show each channel and its share of new users. ECharts positions the labels and leader lines.'],
     interactive: ['Interactive', 'Channel details', 'Visits × conversion rate', 'Select a point for details. Drag the slider to see the ticks and labels change.'],
     components: ['Combined', 'Progress by channel', 'Users', 'HTML renders the title, legend, x-axis labels and both annotations. Select the legend to toggle the line.'],
@@ -91,11 +91,24 @@ function makeChannels(type) {
 function row(item) {
     return [item.name, item.users, item.change, item.color];
 }
-const barTile = ({ data, state }) => {
-    const [name, users, change, color] = data;
-    const el = tile('bar', { name, users, change, color, down: change.startsWith('-') });
-    el.classList.add(state);
-    return el;
+// Keep each state's factory stable across setOption calls. The dataset row
+// contains all four inputs used by tile, including the color and direction.
+function barState(state) {
+    const htmlFormatter = ({ data }) => {
+        const [name, users, change, color] = data;
+        const el = tile('bar', { name, users, change, color, down: change.startsWith('-') });
+        el.classList.add(state);
+        return el;
+    };
+    return {
+        show: true, renderMode: 'html', htmlFormatter,
+        htmlKey: (p) => p.name,
+        htmlVersion: (p) => JSON.stringify(p.data)
+    };
+}
+const barLabels = {
+    normal: barState('normal'), emphasis: barState('emphasis'),
+    select: barState('select'), blur: barState('blur')
 };
 // Interactive options
 function interactiveOption(items) {
@@ -532,14 +545,14 @@ function nativeOption(type, items) {
                 return badge;
             } });
     }
-    const render = (p, state = 'normal') => type === 'bar' ? barTile({ ...p, state })
-        : type === 'interactive' ? channelTile(p) : tile(type, items[p.dataIndex]);
-    series.label = { ...series.label, ...mode, show: true, htmlFormatter: (p) => render(p) };
     if (type === 'bar') {
+        series.label = { ...series.label, ...barLabels.normal };
         for (const state of ['emphasis', 'select', 'blur']) {
-            series[state] = { ...series[state], label: { ...mode, show: true, htmlFormatter: (p) => render(p, state) } };
+            series[state] = { ...series[state], label: barLabels[state] };
         }
+        return option;
     }
+    series.label = { ...series.label, ...mode, show: true, htmlFormatter: (p) => type === 'interactive' ? channelTile(p) : tile(type, items[p.dataIndex]) };
     if (type === 'scatter') {
         series.label.htmlLayout = { avoidOverlap: true, gap: 7, maxShift: 18, priority: (p) => items[p.dataIndex].users };
     }
@@ -647,7 +660,7 @@ button('richMode').onclick = () => {
     html = false;
     update();
 };
-button('again').onclick = () => update();
+button('again').onclick = () => update(currentChart() === 'bar' ? 'repeat' : 'reset');
 button('patch').onclick = () => { changeFirst = !changeFirst; update('patch'); };
 button('change').onclick = () => {
     const type = currentChart();

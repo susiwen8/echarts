@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Live demos · ECharts · HTMLText</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="demo.css">
+  <script defer data-alternate="zh/" src="language.js"></script>
+  <script defer src="../echarts.js"></script>
+  <script defer src="lab.js"></script>
+  <script defer src="source-files.js"></script>
+  <script defer src="source-viewer.js"></script>
+</head>
+
+<body class="lab">
+<header><div class="wrap row">
+  <a class="brand" href="index.html"><img width="34" height="34" src="icon.svg" alt="">ECharts · HTMLText</a>
+  <nav><a href="index.html">Back to examples</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro row">
+    <div><h1 id="headline">Live demos</h1><p id="hint"></p></div>
+    <button class="primary" id="save" disabled>Export PNG</button>
+  </div>
+  <nav class="lab-tabs" aria-label="Live demos">
+    <a href="#edit">Editable bars</a><a href="#market">Market replay</a>
+    <a href="#org">Org chart</a><a href="#morph">Chart morph</a>
+  </nav>
+  <section>
+    <div class="toolbar row"><h2 id="metric"></h2><div class="actions" id="actions"></div></div>
+    <div id="chart" role="group"></div>
+    <div id="fallback" hidden></div>
+    <div class="metrics row"><span id="status"></span><span id="summary"></span></div>
+  </section>
+  <div class="notes row"><p id="notice" role="status"></p>
+    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><span>View source</span></button>
+  </div>
+  <section id="sourcePanel" aria-label="Example source" hidden>
+    <div class="row source-head">
+      <div><button data-file="lab.ts" aria-pressed="true">lab.ts</button>
+        <button data-file="lab.js">lab.js</button><button data-file="demo.css">demo.css</button></div>
+      <button id="copySource"><span role="status">Copy code</span></button>
+    </div>
+    <pre tabindex="0" aria-label="Source code"><code id="sourceCode"></code></pre>
+  </section>
+</main>
+</body>
+</html>

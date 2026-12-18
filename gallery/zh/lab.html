@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>交互实验 · ECharts · HTMLText</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="demo.css">
+  <script defer data-alternate="../" src="language.js"></script>
+  <script defer src="../../echarts.js"></script>
+  <script defer src="lab.js"></script>
+  <script defer src="source-files.js"></script>
+  <script defer src="source-viewer.js"></script>
+</head>
+
+<body class="lab">
+<header><div class="wrap row">
+  <a class="brand" href="index.html"><img width="34" height="34" src="icon.svg" alt="">ECharts · HTMLText</a>
+  <nav><a href="index.html">返回图表示例</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro row">
+    <div><h1 id="headline">交互实验</h1><p id="hint"></p></div>
+    <button class="primary" id="save" disabled>导出 PNG</button>
+  </div>
+  <nav class="lab-tabs" aria-label="交互实验">
+    <a href="#edit">编辑数值</a><a href="#market">模拟行情</a>
+    <a href="#org">团队架构</a><a href="#morph">形态切换</a>
+  </nav>
+  <section>
+    <div class="toolbar row"><h2 id="metric"></h2><div class="actions" id="actions"></div></div>
+    <div id="chart" role="group"></div>
+    <div id="fallback" hidden></div>
+    <div class="metrics row"><span id="status"></span><span id="summary"></span></div>
+  </section>
+  <div class="notes row"><p id="notice" role="status"></p>
+    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><span>查看示例源码</span></button>
+  </div>
+  <section id="sourcePanel" aria-label="示例源码" hidden>
+    <div class="row source-head">
+      <div><button data-file="lab.ts" aria-pressed="true">lab.ts</button>
+        <button data-file="lab.js">lab.js</button><button data-file="demo.css">demo.css</button></div>
+      <button id="copySource"><span role="status">复制源码</span></button>
+    </div>
+    <pre tabindex="0" aria-label="源码内容"><code id="sourceCode"></code></pre>
+  </section>
+</main>
+</body>
+</html>

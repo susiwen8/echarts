@@ -7,7 +7,7 @@ const chart = charts.init($('chart'), null, { renderer: 'canvas', devicePixelRat
 const supported = 'content' in HTMLCanvasElement.prototype &&
     typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function';
 const examples = {
-    bar: ['柱状图', '各渠道新增用户', '单位为人', '悬停或点击柱子查看标签状态。更新首项时，只重绘该项的四种状态。'],
+    bar: ['柱状图', '各渠道新增用户', '单位为人', '悬停或点击柱子查看标签状态。更新首项时，其余四个标签保留原节点。'],
     pie: ['环形图', '新增用户来源', '占比', '每个标签显示渠道和用户占比，连接线与避让由 ECharts 计算。'],
     interactive: ['交互图', '渠道转化明细', '访问量 × 转化率', '点击散点查看渠道明细，拖动下方滑块观察横轴刻度和标签变化。'],
     components: ['组合图', '渠道目标达成情况', '单位为人', '标题、图例、横轴和两种标注都由 HTML 绘制。点击图例可以隐藏或显示曲线。'],
@@ -91,11 +91,24 @@ function makeChannels(type) {
 function row(item) {
     return [item.name, item.users, item.change, item.color];
 }
-const barTile = ({ data, state }) => {
-    const [name, users, change, color] = data;
-    const el = tile('bar', { name, users, change, color, down: change.startsWith('-') });
-    el.classList.add(state);
-    return el;
+// Keep each state's factory stable across setOption calls. The dataset row
+// contains all four inputs used by tile, including the color and direction.
+function barState(state) {
+    const htmlFormatter = ({ data }) => {
+        const [name, users, change, color] = data;
+        const el = tile('bar', { name, users, change, color, down: change.startsWith('-') });
+        el.classList.add(state);
+        return el;
+    };
+    return {
+        show: true, renderMode: 'html', htmlFormatter,
+        htmlKey: (p) => p.name,
+        htmlVersion: (p) => JSON.stringify(p.data)
+    };
+}
+const barLabels = {
+    normal: barState('normal'), emphasis: barState('emphasis'),
+    select: barState('select'), blur: barState('blur')
 };
 // 交互图配置
 function interactiveOption(items) {
@@ -532,14 +545,14 @@ function nativeOption(type, items) {
                 return badge;
             } });
     }
-    const render = (p, state = 'normal') => type === 'bar' ? barTile({ ...p, state })
-        : type === 'interactive' ? channelTile(p) : tile(type, items[p.dataIndex]);
-    series.label = { ...series.label, ...mode, show: true, htmlFormatter: (p) => render(p) };
     if (type === 'bar') {
+        series.label = { ...series.label, ...barLabels.normal };
         for (const state of ['emphasis', 'select', 'blur']) {
-            series[state] = { ...series[state], label: { ...mode, show: true, htmlFormatter: (p) => render(p, state) } };
+            series[state] = { ...series[state], label: barLabels[state] };
         }
+        return option;
     }
+    series.label = { ...series.label, ...mode, show: true, htmlFormatter: (p) => type === 'interactive' ? channelTile(p) : tile(type, items[p.dataIndex]) };
     if (type === 'scatter') {
         series.label.htmlLayout = { avoidOverlap: true, gap: 7, maxShift: 18, priority: (p) => items[p.dataIndex].users };
     }
@@ -647,7 +660,7 @@ button('richMode').onclick = () => {
     html = false;
     update();
 };
-button('again').onclick = () => update();
+button('again').onclick = () => update(currentChart() === 'bar' ? 'repeat' : 'reset');
 button('patch').onclick = () => { changeFirst = !changeFirst; update('patch'); };
 button('change').onclick = () => {
     const type = currentChart();
