@@ -1876,7 +1876,7 @@ export interface CommonAxisPointerOption {
     //      input: {axisInfo, value}
     //      output: {axisInfo, value}
 
-    label?: LabelOption & {
+    label?: LabelOption & HTMLTextOption<LabelFormatterParams & {text: string}> & {
         precision?: 'auto' | number
         margin?: number
         /**

@@ -29,6 +29,8 @@ Try [editable bars](https://susiwen8.github.io/echarts/gallery/lab.html#edit), a
 
 The morph example sets `universalTransition: true` on a single series. Use stable series and data IDs, a unique `htmlKey` and the same factory returning its previous node. Focus a label and press Left or Right to keep the same button while changing chart types. Browsers without live drawing get ordinary chart text and controls below the chart.
 
+[Linked components](https://susiwen8.github.io/echarts/gallery/lab.html#components) shows hourly bike rentals. Pick a season on the timeline to animate the bars, drag the zoom handles and toggle the color ranges. Hover over a bar or the reset icon to reveal the axis pointer and toolbox labels. All five components use their native HTML formatters and retain ordinary text and interaction in fallback mode.
+
 ## Build and verify
 
 Use Node 22 and sibling checkouts named `echarts` and `zrender` on

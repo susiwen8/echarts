@@ -88,6 +88,7 @@ export interface AxisPointerElementOptions {
     }
 
     label: TextProps
+    layoutLabel?: (labelEl: graphic.Text) => {x: number, y: number}
 }
 /**
  * Base axis pointer class in 2D.
@@ -287,6 +288,9 @@ class BaseAxisPointer implements AxisPointer {
                 clone(elOption.label)
             );
 
+            if (elOption.layoutLabel) {
+                labelEl.attr(elOption.layoutLabel(labelEl));
+            }
             group.add(labelEl);
             updateLabelShowHide(labelEl, axisPointerModel);
         }
@@ -319,14 +323,8 @@ class BaseAxisPointer implements AxisPointer {
         const labelEl = inner(group).labelEl;
         if (labelEl) {
             labelEl.setStyle(elOption.label.style);
-            updateProps(labelEl, {
-                // Consider text length change in vertical axis, animation should
-                // be used on shape, otherwise the effect will be weird.
-                // TODOTODO
-                // shape: elOption.label.shape,
-                x: elOption.label.x,
-                y: elOption.label.y
-            });
+            const position = elOption.layoutLabel ? elOption.layoutLabel(labelEl) : elOption.label;
+            updateProps(labelEl, {x: position.x, y: position.y});
 
             updateLabelShowHide(labelEl, axisPointerModel);
         }

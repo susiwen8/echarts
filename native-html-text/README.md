@@ -247,6 +247,39 @@ const annotation = {
 | custom 及附加文字 | 当前系列 getDataParams 的结果 |
 | axisLabel | value、text、index、axisDim、axisIndex |
 | legend | name、text、selected、color |
+| legend.selectorLabel、emphasis.selectorLabel | type、text、componentIndex、state |
+| legend.pageTextStyle（滚动图例） | current、total、text、componentIndex |
+| dataZoom.textStyle（滑块） | value、text、handleIndex、componentIndex |
+| toolbox.textStyle（图标悬停标题） | featureName、iconName、text、componentIndex |
+| visualMap.textStyle | target（end、piece、handle、indicator）、value、text、index、componentIndex |
+| timeline.label、progress.label、emphasis.label | value、text、dataIndex、currentIndex、state |
+| axisPointer.label（含 tooltip.axisPointer） | value、text、axisDimension、axisIndex、seriesData |
+| calendar.yearLabel、monthLabel、dayLabel | text、componentIndex、nameMap，另有年范围、月份或星期字段 |
+| angleAxis.axisLabel | value、text、index、axisDim、axisIndex |
+| gauge.axisLabel | value、text、index、seriesIndex |
+| geo.label、geo.regions[i].label | name、status |
+| matrix 的 x、y、body、corner 及单元格 label | componentType、componentIndex、name、value、coord、$vars、text |
+
+在[组件联动示例](https://susiwen8.github.io/echarts/gallery/zh/lab.html#components)中切换季节，拖动滑块并点击颜色分段。悬停在柱子和重置图标上可以看到指示器和工具栏标签。以下配置沿用普通 formatter 生成的文字。
+
+```js
+const caption = {
+    renderMode: 'html',
+    htmlFormatter({text}, previous) {
+        const tag = previous || document.createElement('span');
+        tag.style.cssText = 'display:block;padding:2px 6px;background:#edf4ff;pointer-events:none';
+        tag.textContent = text;
+        return tag;
+    }
+};
+chart.setOption({
+    dataZoom: {type: 'slider', handleLabel: {show: true}, textStyle: caption},
+    toolbox: {feature: {restore: {}}, textStyle: caption}
+});
+```
+
+原有的 show、showTitle、showDetail 等开关仍决定是否显示。装饰标签建议使用 `pointer-events: none`，保留底层的鼠标交互。滚动图例的页数会受页码宽度影响，建议页码模板保持固定宽度。
+本次覆盖具有独立文字图元的入口。图标、滑块形状、线条继续由 ZRender 绘制。没有独立文字的组件（例如 dataset、grid、brush）无需额外配置。
 
 仅在支持的 Canvas 上调用工厂。返回 null、非法值或抛错时显示回退文本。
 同一文本图元沿用同一工厂时，可从第二个参数复用节点。刻度及图例会随组件重建，不能依赖它们保持输入状态。

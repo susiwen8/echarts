@@ -202,6 +202,26 @@ const htmlTextOwner = makeInner<{
     revision?: number
 }, ZRText>();
 
+// States may carry their own nodes without allocating a second Text element.
+export function resolveHTMLText<P>(
+    factory: HTMLTextOption<P>['htmlFormatter'], params: P, previous?: HTMLElement
+): HTMLElement | null {
+    if (isFunction(factory)) {
+        try {
+            const node = previous ? factory(params, previous) : factory(params);
+            if (node instanceof HTMLElement && (!node.parentNode || node === previous)) {
+                return node;
+            }
+        }
+        catch (e) {
+            if (__DEV__) {
+                warn('HTML text factory failed. Using plain text.');
+            }
+        }
+    }
+    return null;
+}
+
 export function applyHTMLText<P>(
     text: ZRText,
     option: HTMLTextOption<P>,
@@ -211,21 +231,14 @@ export function applyHTMLText<P>(
     const owner = htmlTextOwner(text);
     const factory = option.htmlFormatter;
     const previous = owner.factory === factory ? owner.node : null;
-    if ((option.renderMode === 'html' || (htmlType && option.renderMode == null)) && isFunction(factory)) {
-        try {
-            const node = previous ? factory(params, previous) : factory(params);
-            if (node instanceof HTMLElement && (!node.parentNode || node === previous)) {
-                owner.factory = factory;
-                owner.node = node;
-                owner.revision = (owner.revision || 0) + 1;
-                text.setStyle({html: node, htmlRevision: owner.revision});
-                return;
-            }
-        }
-        catch (e) {
-            if (__DEV__) {
-                warn('HTML text factory failed. Using plain text.');
-            }
+    if (option.renderMode === 'html' || (htmlType && option.renderMode == null)) {
+        const node = resolveHTMLText(factory, params, previous);
+        if (node) {
+            owner.factory = factory;
+            owner.node = node;
+            owner.revision = (owner.revision || 0) + 1;
+            text.setStyle({html: node, htmlRevision: owner.revision});
+            return;
         }
     }
     if (owner.node) {

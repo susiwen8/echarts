@@ -82,6 +82,13 @@ interface ProgressOption {
     itemStyle?: ItemStyleOption
 }
 
+interface GaugeAxisLabelHTMLParams {
+    value: number
+    text: string
+    index: number
+    seriesIndex: number
+}
+
 interface GaugeHTMLParams extends CallbackDataParams {
     labelRole: 'title' | 'detail'
     text: string
@@ -167,7 +174,7 @@ export interface GaugeSeriesOption extends SeriesOption<GaugeStateOption, GaugeS
         lineStyle?: LineStyleOption
     }
 
-    axisLabel?: Omit<LabelOption, 'rotate'> & {
+    axisLabel?: Omit<LabelOption, 'rotate'> & HTMLTextOption<GaugeAxisLabelHTMLParams> & {
         formatter?: LabelFormatter | string
         rotate?: 'tangential' | 'radial' | number
     }

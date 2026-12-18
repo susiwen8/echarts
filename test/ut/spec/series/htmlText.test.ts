@@ -17,6 +17,7 @@
  * under the License.
  */
 
+import type { EChartsOption } from '../../../../src/export/option';
 import { createChart } from '../../core/utHelper';
 import { EChartsType, init } from '../../../../src/echarts.all';
 
@@ -229,7 +230,7 @@ describe('HTML series labels', function () {
     it('accepts null per item and switches back to richText on merge', () => {
         enable();
         chart = createChart();
-        const factory = jest.fn((p: {value: number}) => p.value === 20 ? null : document.createElement('span'));
+        const factory = jest.fn((p: {value: number}) => (p.value === 20 ? null : document.createElement('span')));
         render(factory);
         expect(leaves()).toHaveLength(1);
         factory.mockClear();
@@ -243,7 +244,7 @@ describe('HTML series labels', function () {
         chart = createChart();
         const owner = document.createElement('section');
         const node = owner.appendChild(document.createElement('div'));
-        render((p: {dataIndex: number}) => p.dataIndex ? '<b>value</b>' : node);
+        render((p: {dataIndex: number}) => (p.dataIndex ? '<b>value</b>' : node));
         expect(leaves()).toHaveLength(0);
         expect(node.parentElement).toBe(owner);
     });
@@ -287,6 +288,41 @@ describe('HTML series labels', function () {
         });
         expect(chart.renderToSVGString()).toContain('Marker');
         expect(factory).not.toHaveBeenCalled();
+    });
+
+    it('keeps component text and skips DOM factories in a server-rendered dashboard', () => {
+        enable();
+        chart = init(null, null, {renderer: 'svg', ssr: true, width: 720, height: 480});
+        const factory = jest.fn();
+        const caption = {renderMode: 'html' as const, htmlFormatter: factory};
+        chart.setOption<EChartsOption>({
+            animation: false,
+            timeline: {axisType: 'category', data: ['Spring', 'Winter'], label: caption},
+            visualMap: {type: 'piecewise', pieces: [{min: 0, label: 'Available'}], textStyle: caption},
+            dataZoom: {type: 'slider', handleLabel: {show: true}, textStyle: caption},
+            toolbox: {feature: {restore: {}}, textStyle: caption},
+            xAxis: {type: 'category', data: ['A', 'B'], axisPointer: {show: true, value: 'A', label: caption}},
+            yAxis: {},
+            series: [{type: 'bar', data: [10, 20]}]
+        });
+        const svg = chart.renderToSVGString();
+        expect(svg).toContain('Spring');
+        expect(svg).toContain('Available');
+        expect(factory).not.toHaveBeenCalled();
+    });
+
+    it('releases matrix label nodes when returning to plain text', () => {
+        enable();
+        chart = createChart();
+        const factory = jest.fn(() => document.createElement('span'));
+        chart.setOption({
+            animation: false,
+            matrix: {x: {data: ['Day'], label: {renderMode: 'html', htmlFormatter: factory}}, y: {data: ['Week']}}
+        });
+        expect(factory).toHaveBeenCalledWith(expect.objectContaining({coord: [0, -1], text: 'Day'}));
+        expect(leaves()).toHaveLength(1);
+        chart.setOption({matrix: {x: {label: {renderMode: 'richText'}}}});
+        expect(leaves()).toHaveLength(0);
     });
 
     it('preserves an explicit zero timeout and delegates null to the renderer default', () => {

@@ -61,6 +61,13 @@ const getDefaultSelectorOptions = function (ecModel: GlobalModel, type: string):
     }
 };
 
+interface SelectorLabelOption extends LabelOption, HTMLTextOption<{
+    type: SelectorType
+    text: string
+    componentIndex: number
+    state: 'normal' | 'emphasis'
+}> {}
+
 type SelectorType = 'all' | 'inverse';
 export interface LegendSelectorButtonOption {
     type?: SelectorType
@@ -214,10 +221,10 @@ export interface LegendOption extends ComponentOption, LegendStyleOption,
      */
     selector?: (LegendSelectorButtonOption | SelectorType)[] | boolean
 
-    selectorLabel?: LabelOption
+    selectorLabel?: SelectorLabelOption
 
     emphasis?: {
-        selectorLabel?: LabelOption
+        selectorLabel?: SelectorLabelOption
     }
 
     /**

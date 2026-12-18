@@ -22,7 +22,7 @@ import { PathStyleProps } from 'zrender/src/graphic/Path';
 import { parse, stringify } from 'zrender/src/tool/color';
 import * as graphic from '../../util/graphic';
 import { enableHoverEmphasis } from '../../util/states';
-import {setLabelStyle, createTextStyle, applyHTMLText} from '../../label/labelStyle';
+import {setLabelStyle, createTextStyle, applyHTMLText, resolveHTMLText} from '../../label/labelStyle';
 import {makeBackground} from '../helper/listComponent';
 import * as layoutUtil from '../../util/layout';
 import ComponentView from '../../view/Component';
@@ -377,6 +377,21 @@ class LegendView extends ComponentView {
                     defaultText: selectorItem.title
                 }
             );
+            if (legendModel.ecModel.supportsHTMLText) {
+                const normalHTML = labelModel.get('renderMode') === 'html';
+                const params = {type, text: selectorItem.title, componentIndex: legendModel.componentIndex};
+                if (normalHTML) {
+                    applyHTMLText(labelText, {
+                        renderMode: 'html', htmlFormatter: labelModel.get('htmlFormatter')
+                    }, zrUtil.extend({state: 'normal' as const}, params));
+                }
+                const mode = emphasisLabelModel.get('renderMode');
+                const factory = emphasisLabelModel.get('htmlFormatter');
+                if (mode === 'richText' || (factory && (normalHTML || mode === 'html'))) {
+                    labelText.ensureState('emphasis').style.html = mode === 'richText' ? null
+                        : resolveHTMLText(factory, zrUtil.extend({state: 'emphasis' as const}, params));
+                }
+            }
             enableHoverEmphasis(labelText);
         });
     }

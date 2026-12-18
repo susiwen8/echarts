@@ -77,6 +77,33 @@ async function checkLab(page, url) {
     await page.click('#toggleSource');
     assert.match(await page.locator('#sourceCode').textContent(), /universalTransition/);
     console.log('PASS input focus, quote stepping, team expansion and three chart morphs');
+
+    await go('components');
+    assert.match(await page.locator('#sourceCode .current').textContent(), /function componentOption/);
+    assert.equal(await page.locator('#chart .lab-season').count(), 4);
+    assert.equal(await page.locator('#chart .lab-band').count(), 3);
+    const hours = async () => (await page.locator('#chart .lab-hour').allTextContents()).sort();
+    assert.deepEqual(await hours(), ['05:00', '22:00']);
+    const captions = await page.evaluate(async () => {
+        const chart = echarts.getInstanceByDom(document.getElementById('chart'));
+        const [x, y] = chart.convertToPixel({seriesIndex: 0}, [8, 520]);
+        chart.dispatchAction({type: 'updateAxisPointer', x, y});
+        const toolbox = chart.getViewOfComponentModel(chart.getModel().getComponent('toolbox'));
+        const icon = toolbox.group.children().find(el => el.getTextContent());
+        icon.trigger('mouseover');
+        await chart.whenHTMLTextReady();
+        const labels = ['.lab-pointer', '.lab-tool'].map(s => document.querySelector(s)?.textContent);
+        icon.trigger('mouseout');
+        chart.dispatchAction({type: 'dataZoom', startValue: 7, endValue: 15});
+        return labels;
+    });
+    assert.deepEqual(captions, ['08:00', 'Reset']);
+    await page.click('#next-season');
+    await page.waitForFunction(() => document.querySelector('.lab-season[data-active=true]')?.textContent === 'Summer');
+    assert.deepEqual(await hours(), ['07:00', '15:00']);
+    await go('edit');
+    assert.equal(await page.locator('#chart .lab-tag').count(), 0);
+    console.log('PASS component labels, timeline change, retained zoom and scene cleanup');
 }
 
 async function checkTransitions(page, url) {

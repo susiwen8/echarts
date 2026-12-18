@@ -32,6 +32,11 @@ if (new URLSearchParams(location.search).has('fallback')) {
 <script src="./series-test.js"></script>
 <script src="./layout-test.js"></script>
 <script src="./tooltip-canvas-test.js"></script>
+<script src="./zoom-toolbox-test.js"></script>
+<script src="./visual-map-test.js"></script>
+<script src="./pointer-timeline-test.js"></script>
+<script src="./coord-label-test.js"></script>
+<script src="./region-legend-test.js"></script>
 <script src="./transition-test.js"></script>
 <script src="./regression.js"></script>
 <script>
@@ -111,6 +116,11 @@ async function suite() {
     await checkHTMLSeries(echarts, root, native);
     await checkHTMLLayout(echarts, root, native);
     await checkCanvasTooltip(echarts, root, native);
+    await checkHTMLZoomToolbox(echarts, root, native);
+    await checkHTMLVisualMap(echarts, root, native);
+    await checkHTMLPointerTimeline(echarts, root, native);
+    await checkHTMLCoordLabels(echarts, root, native);
+    await checkHTMLRegionLegend(echarts, root, native);
     await checkHTMLTransition(echarts, root, native);
     if (native) {
         await seriesRegression(root);

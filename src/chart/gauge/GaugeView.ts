@@ -274,11 +274,9 @@ class GaugeView extends ChartView {
             if (labelModel.get('show')) {
                 const distance = labelModel.get('distance') + splitLineDistance;
 
-                const label = formatLabel(
-                    // multiply firstly to avoid rounding error.
-                    round(i * (maxVal - minVal) / splitNumber + minVal, DEFAULT_PRECISION_FOR_ROUNDING_ERROR),
-                    labelModel.get('formatter')
-                );
+                // Multiply first to avoid rounding error.
+                const value = round(i * (maxVal - minVal) / splitNumber + minVal, DEFAULT_PRECISION_FOR_ROUNDING_ERROR);
+                const label = formatLabel(value, labelModel.get('formatter'));
                 const autoColor = getColor(i / splitNumber);
                 const textStyleX = unitX * (r - splitLineLen - distance) + cx;
                 const textStyleY = unitY * (r - splitLineLen - distance) + cy;
@@ -298,8 +296,9 @@ class GaugeView extends ChartView {
                     rotate = rotateType * Math.PI / 180;
                 }
 
+                let textEl: graphic.Text;
                 if (rotate === 0) {
-                    group.add(new graphic.Text({
+                    textEl = new graphic.Text({
                         style: createTextStyle(labelModel, {
                             text: label,
                             x: textStyleX,
@@ -310,10 +309,10 @@ class GaugeView extends ChartView {
                             inheritColor: autoColor
                         }),
                         silent: true
-                    }));
+                    });
                 }
                 else {
-                    group.add(new graphic.Text({
+                    textEl = new graphic.Text({
                         style: createTextStyle(labelModel, {
                             text: label,
                             x: textStyleX,
@@ -327,8 +326,14 @@ class GaugeView extends ChartView {
                         originX: textStyleX,
                         originY: textStyleY,
                         rotation: rotate
-                    }));
+                    });
                 }
+                if (ecModel.supportsHTMLText && labelModel.get('renderMode') === 'html') {
+                    applyHTMLText(textEl, {
+                        renderMode: 'html', htmlFormatter: labelModel.get('htmlFormatter')
+                    }, {value, text: label, index: i, seriesIndex: seriesModel.seriesIndex});
+                }
+                group.add(textEl);
             }
 
             // Axis tick

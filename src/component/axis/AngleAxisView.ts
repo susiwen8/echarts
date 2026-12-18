@@ -19,7 +19,7 @@
 
 import * as zrUtil from 'zrender/src/core/util';
 import * as graphic from '../../util/graphic';
-import {createTextStyle} from '../../label/labelStyle';
+import {applyHTMLText, createTextStyle} from '../../label/labelStyle';
 import Model from '../../model/Model';
 import AxisView from './AxisView';
 import AxisBuilder from './AxisBuilder';
@@ -284,6 +284,16 @@ const angelAxisElementsBuilders: Record<typeof elementList[number], AngleAxisEle
                     verticalAlign: labelTextVerticalAlign
                 })
             });
+            if (angleAxisModel.ecModel.supportsHTMLText && labelModel.get('renderMode') === 'html') {
+                const axis = angleAxisModel.axis;
+                applyHTMLText(textEl, {
+                    renderMode: 'html', htmlFormatter: labelModel.get('htmlFormatter')
+                }, {
+                    value: axis.type === 'category' ? labelItem.rawLabel : tickValue,
+                    text: labelItem.formattedLabel, index: idx,
+                    axisIndex: angleAxisModel.componentIndex, axisDim: axis.dim
+                });
+            }
             group.add(textEl);
 
             graphic.setTooltipConfig({

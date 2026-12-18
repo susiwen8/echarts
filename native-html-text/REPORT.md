@@ -20,6 +20,18 @@ All data is illustrative. Each page includes the [TypeScript source](./showcase/
 
 ## Native options
 
+[Linked components](https://susiwen8.github.io/echarts/gallery/lab.html#components) combines five native label paths in one bike-sharing chart. Switch the season, drag the zoom handles, toggle a color range, then hover over a bar and the restore icon. Configure `renderMode: 'html'` and `htmlFormatter` on these options.
+
+| Option | What it controls |
+| --- | --- |
+| `dataZoom.textStyle` | Slider endpoint labels and their formatted range values |
+| `visualMap.textStyle` | Continuous endpoints, handles and hover indicator, piecewise labels and categories |
+| `timeline.label` | Ticks, including item overrides, progress and emphasis labels |
+| `axisPointer.label` | Axis and crosshair captions, including pointers configured by the tooltip |
+| `toolbox.textStyle` | Icon titles on hover when showTitle is enabled |
+
+The same opt-in is available for calendar year, month and weekday captions, angular axis and gauge ticks, geo region labels, matrix headers and cells, legend selectors and scroll counters. Use a fixed width for a page counter so the number of pages stays stable. Use `pointer-events: none` on decorative captions to let the chart handle dragging and selection. Existing visibility options still apply. The renderer continues to draw icons, track shapes and pointer lines. Components without standalone text have no factory.
+
 The gallery uses public options for title.textStyle, title.subtextStyle, axis.nameTextStyle, radar.axisName, gauge.title, gauge.detail, series labels and edge labels. Radar labels receive the indicator and dimension value. Treemap labels receive the available dimensions. This applies to normal per-item drawing. Batched large series, progressive drawing and rasterised geographic heatmaps lack individual text hosts.
 
 - [Canvas tooltip](https://susiwen8.github.io/echarts/gallery/#components) uses `tooltip.renderMode: 'htmlCanvas'`. Return detached DOM or the previous element from `htmlFormatter`. Strings remain literal. Enable `enterable` for controls. The existing `html` overlay remains available.
