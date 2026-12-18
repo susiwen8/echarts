@@ -2,6 +2,14 @@
 
 基于 ECharts 6.1.0 和 [ZRender HTMLText 分支](https://github.com/susiwen8/zrender/tree/feat/native-html-text)，标签使用当前 Canvas 图层的 DOM 和 drawElementImage，保留按钮交互。无需 echarts-html-label 扩展。仓库 dist 中的上游发布文件不含新功能。
 
+## 在线原生示例
+
+- [交互仪表盘](https://susiwen8.github.io/echarts/#dashboard) 在画布内切换指标、选择日期范围和操作图例。
+- [国际化排版](https://susiwen8.github.io/echarts/#typography) 比较六种语言的方向、换行和同源 Web 字体。
+- [键盘访问](https://susiwen8.github.io/echarts/#accessible) 用 Tab、左右方向键和 Enter 操作柱图，更新数据后检查焦点。
+
+三个示例均支持在页面内查看 TypeScript 和 CSS、导出 PNG。构建后也可在本地打开 [showcase/index.html](./showcase/index.html)。浏览器回归脚本会检查三个场景的原生控件、文字方向、字体、焦点、ARIA 及导出像素。另见 [英文设计说明、兼容范围与性能数据](./REPORT.md)。
+
 ## 快速运行
 
 将两个分支克隆到同一个父目录。以下命令只构建演示用浏览器包，无需安装整套上游开发依赖。需要 Node.js、npm 和 Git，首次构建通过 npx 获取 esbuild 0.28.2。

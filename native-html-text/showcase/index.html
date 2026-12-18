@@ -1,0 +1,96 @@
+<!doctype html>
+<!--
+* Licensed to the Apache Software Foundation (ASF) under one
+* or more contributor license agreements.  See the NOTICE file
+* distributed with this work for additional information
+* regarding copyright ownership.  The ASF licenses this file
+* to you under the Apache License, Version 2.0 (the
+* "License"); you may not use this file except in compliance
+* with the License.  You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing,
+* software distributed under the License is distributed on an
+* "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+* KIND, either express or implied.  See the License for the
+* specific language governing permissions and limitations
+* under the License.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>HTML-in-Canvas · ECharts experiments</title>
+        <link rel="stylesheet" href="style.css" />
+        <script defer src="../echarts.js"></script>
+        <script defer src="demo.js"></script>
+    </head>
+    <body>
+        <header>
+            <div class="row container">
+                <div class="brand">
+                    <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+                        <rect width="30" height="30" rx="8" fill="#24344b" />
+                        <path d="M7 20v-6m5 6V7m5 13v-9m5 9V5" stroke="#8ce6cb" stroke-width="3.3" /></svg
+                    >ECharts <span>experiments</span>
+                </div>
+                <div id="mode" role="status">Checking Canvas support…</div>
+            </div>
+        </header>
+        <main class="container">
+            <div class="intro">
+                <h1>HTML-in-Canvas</h1>
+                <p>Live controls, multilingual labels and keyboard navigation in a canvas chart.</p>
+            </div>
+            <nav aria-label="Experiments">
+                <a href="#dashboard">Dashboard</a><a href="#typography">Typography</a
+                ><a href="#accessible">Keyboard access</a>
+            </nav>
+            <section aria-labelledby="title">
+                <div class="caption row">
+                    <div>
+                        <h2 id="title"></h2>
+                        <p id="hint"></p>
+                    </div>
+                    <button id="save" disabled>
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 18 18"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                            aria-hidden="true"
+                        >
+                            <path d="M9 1v10m-4-4 4 4 4-4M2 12v4h14v-4" /></svg
+                        >Export PNG
+                    </button>
+                </div>
+                <div id="chart"></div>
+                <div class="row bottom">
+                    <span id="status" role="status"></span><button id="refresh">Update data</button>
+                </div>
+            </section>
+            <p id="notice" role="alert"></p>
+            <details id="source">
+                <summary>View TypeScript</summary>
+                <div class="row sourcebar">
+                    <span id="file"></span>
+                    <div><button id="styles">CSS</button> <button id="copy">Copy</button></div>
+                </div>
+                <pre tabindex="0"><code id="code"></code></pre>
+            </details>
+            <footer class="row">
+                <span>Experimental fork · Simulated data</span>
+                <div>
+                    <a href="../benchmark.html">Benchmark</a> ·
+                    <a
+                        href="https://github.com/susiwen8/echarts/blob/feat/native-html-text/native-html-text/REPORT.md"
+                        >Design &amp; tests ↗</a
+                    >
+                </div>
+            </footer>
+        </main>
+    </body>
+</html>

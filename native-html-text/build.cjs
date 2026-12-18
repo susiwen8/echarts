@@ -37,10 +37,20 @@ const args = [
     '--outfile=native-html-text/echarts.js'
 ];
 const options = {cwd: root, stdio: 'inherit'};
-if (process.env.HTML_TEXT_ESBUILD) {
-    execFileSync(process.env.HTML_TEXT_ESBUILD, args, options);
+function compile(args) {
+    if (process.env.HTML_TEXT_ESBUILD) {
+        execFileSync(process.env.HTML_TEXT_ESBUILD, args, options);
+    }
+    else {
+        execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx',
+            ['--yes', 'esbuild@0.28.2', ...args], options);
+    }
 }
-else {
-    execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx',
-        ['--yes', 'esbuild@0.28.2', ...args], options);
-}
+compile(args);
+const dir = path.join(__dirname, 'showcase');
+compile(['native-html-text/showcase/demo.ts', '--bundle', '--target=es2020',
+    '--outfile=native-html-text/showcase/demo.js']);
+const names = ['demo.ts', 'style.css'];
+const sources = Object.fromEntries(names.map(name => [name, fs.readFileSync(path.join(dir, name), 'utf8')]));
+const file = path.join(dir, 'demo.js');
+fs.writeFileSync(file, 'const sourceFiles = '+JSON.stringify(sources)+';\n'+fs.readFileSync(file, 'utf8'));
