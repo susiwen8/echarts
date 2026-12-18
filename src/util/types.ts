@@ -990,6 +990,11 @@ export interface CallbackDataParams {
     marker?: TooltipMarker;
     status?: DisplayState;
     dimensionIndex?: number;
+    indicatorName?: string;
+    dimensionValue?: OptionDataValue;
+    availableWidth?: number;
+    availableHeight?: number;
+    labelRole?: 'label' | 'upperLabel' | 'title' | 'detail' | 'edgeLabel';
     percent?: number; // Only for chart like 'pie'
 
     // Param name list for mapping `a`, `b`, `c`, `d`, `e`
@@ -1491,10 +1496,20 @@ export interface LegendHTMLParams {
     color: ColorString
 }
 
-export interface SeriesLabelOption<
-    TCallbackDataParams extends CallbackDataParams = CallbackDataParams,
-    TNuance extends {positionExtra: unknown} = {positionExtra: never}
-> extends LabelOption<TNuance> {
+export type HTMLLabelPosition = 'current' | 'top' | 'bottom' | 'left' | 'right';
+export interface HTMLLabelLayoutOption<P = CallbackDataParams> {
+    avoidOverlap?: boolean
+    /** Minimum clearance in CSS pixels. Defaults to 4. */
+    gap?: number
+    candidates?: readonly HTMLLabelPosition[]
+    /** Additional distance that a candidate can slide past a blocking label. */
+    maxShift?: number
+    overflow?: 'hide' | 'keep'
+    priority?: (params: P) => number
+    diagnostics?: boolean
+}
+
+export interface HTMLSeriesLabelOption<TCallbackDataParams = CallbackDataParams> {
     /** Opt in to a native HTMLText leaf on supported Canvas renderers. */
     renderMode?: 'richText' | 'html'
     /** Return a detached element, update and return the previous one, or return null for text. */
@@ -1503,13 +1518,21 @@ export interface SeriesLabelOption<
     htmlKey?: (params: TCallbackDataParams) => string | number
     /** Skip the same factory for an unchanged key and version. Omit to always call it. */
     htmlVersion?: string | number | ((params: TCallbackDataParams) => string | number)
+    htmlLayout?: HTMLLabelLayoutOption<TCallbackDataParams>
+    htmlPriority?: (params: TCallbackDataParams) => number
+}
+
+export interface SeriesLabelOption<
+    TCallbackDataParams extends CallbackDataParams = CallbackDataParams,
+    TNuance extends {positionExtra: unknown} = {positionExtra: never}
+> extends LabelOption<TNuance>, HTMLSeriesLabelOption<TCallbackDataParams> {
     formatter?: string | LabelFormatterCallback<TCallbackDataParams>
 }
 
 /**
  * Option for labels on line, like markLine, lines
  */
-export interface LineLabelOption extends Omit<LabelOption, 'distance' | 'position'> {
+export interface LineLabelOption extends Omit<LabelOption, 'distance' | 'position'>, HTMLSeriesLabelOption {
     position?: 'start'
         | 'middle'
         | 'end'
@@ -1691,6 +1714,10 @@ export interface CommonTooltipOption<FormatterParams> {
      * Whether to not hide popup content automatically
      */
     alwaysShowContent?: boolean
+
+    /** Live content for tooltip.renderMode = 'htmlCanvas'. Return a new detached node,
+     * the previous node, or null to use the regular formatter. */
+    htmlFormatter?: HTMLTextOption<FormatterParams>['htmlFormatter']
 
     formatter?: string | TooltipFormatterCallback<FormatterParams>
 

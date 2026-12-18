@@ -20,6 +20,7 @@
 import * as zrUtil from 'zrender/src/core/util';
 import ChartView from '../../view/Chart';
 import * as graphic from '../../util/graphic';
+import { setItemLabel } from '../helper/labelHelper';
 import { setStatesStylesFromModel, toggleHoverEmphasis } from '../../util/states';
 import Path, { PathProps } from 'zrender/src/graphic/Path';
 import {
@@ -320,6 +321,7 @@ function setBoxCommon(el: NormalBoxPath, data: SeriesData, dataIndex: number, is
     });
 
     const emphasisModel = itemModel.getModel('emphasis');
+    setItemLabel(el, itemModel, data, dataIndex);
     toggleHoverEmphasis(el, emphasisModel.get('focus'), emphasisModel.get('blurScope'), emphasisModel.get('disabled'));
 }
 

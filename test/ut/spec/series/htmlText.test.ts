@@ -101,6 +101,58 @@ describe('HTML series labels', function () {
         expect(items[0].getBoundingRect()).toMatchObject({width: 70, height: 22});
     });
 
+    it('resolves collisions across series, restores hidden nodes and clears diagnostics', () => {
+        enable();
+        chart = createChart();
+        const factory = jest.fn((p: {seriesName: string}, previous?: HTMLElement) => {
+            const button = previous || document.createElement('button');
+            button.textContent = p.seriesName;
+            return button;
+        });
+        const series = (name: string, priority: number) => ({
+            id: name, name, type: 'scatter', data: [[50, 50]],
+            label: {
+                show: true, position: 'top', renderMode: 'html', width: 80, height: 20,
+                htmlFormatter: factory, htmlVersion: 1,
+                htmlLayout: {avoidOverlap: true, candidates: ['current'], diagnostics: true},
+                htmlPriority: () => priority
+            }
+        });
+        chart.setOption({
+            animation: false, xAxis: {max: 100}, yAxis: {max: 100},
+            series: [series('low', 1), series('high', 2)]
+        });
+        expect(chart.getHTMLLabelLayout().hidden).toBe(1);
+        expect(leaves().map(el => el.style.html.textContent)).toEqual(['high']);
+        chart.setOption({series: [series('low', 3)]});
+        expect(leaves().map(el => el.style.html.textContent)).toEqual(['low']);
+        expect(factory).toHaveBeenCalledTimes(2);
+        chart.setOption({series: [{id: 'high', label: {htmlLayout: {overflow: 'keep'}}}]});
+        expect(chart.getHTMLLabelLayout().hidden).toBe(0);
+        expect(leaves()).toHaveLength(2);
+        chart.clear();
+        expect(chart.getHTMLLabelLayout()).toEqual({moved: 0, hidden: 0});
+    });
+
+    it('keeps title, name, series layout and canvas tooltip factories out of SVG SSR', () => {
+        enable();
+        chart = init(null, null, {renderer: 'svg', ssr: true, width: 480, height: 320});
+        const htmlFormatter = jest.fn(() => document.createElement('span'));
+        const priority = jest.fn(() => 1);
+        const style = {renderMode: 'html', htmlFormatter};
+        chart.setOption({
+            animation: false, title: {text: 'Total', textStyle: style, subtext: 'Summary', subtextStyle: style},
+            tooltip: {renderMode: 'htmlCanvas', htmlFormatter},
+            xAxis: {type: 'category', data: ['A'], name: 'Category', nameTextStyle: style}, yAxis: {},
+            series: [{type: 'bar', data: [30], label: {
+                ...style, show: true, htmlLayout: {avoidOverlap: true, priority}
+            }}]
+        });
+        expect(chart.renderToSVGString()).toContain('Summary');
+        expect(htmlFormatter).not.toHaveBeenCalled();
+        expect(priority).not.toHaveBeenCalled();
+    });
+
     it('requires an explicit version to skip a callback and respects local keys', () => {
         enable();
         chart = createChart();

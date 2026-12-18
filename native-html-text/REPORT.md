@@ -18,6 +18,14 @@ All data is illustrative. Each page includes the [TypeScript source](./showcase/
 4. With ARIA enabled, an interactive chart uses the group role so child controls remain exposed. Ordinary charts retain the image role. Authors must supply accessible names, a useful description, sensible tab order and keyboard actions. Native focus is only one part of an accessible chart.
 5. Before PNG export, await `chart.whenHTMLTextReady(5000)` and handle a false result. Pending document font loads can delay readiness, even for a font elsewhere on the page. Readiness covers current paints. It cannot predict future network, animation or application updates. Use same-origin resources and respect canvas origin restrictions. A PNG retains pixels only.
 
+## Native options
+
+The gallery uses public options for title.textStyle, title.subtextStyle, axis.nameTextStyle, radar.axisName, gauge.title, gauge.detail, series labels and edge labels. Radar labels receive the indicator and dimension value. Treemap labels receive the available dimensions. This applies to normal per-item drawing. Batched large series, progressive drawing and rasterised geographic heatmaps lack individual text hosts.
+
+- [Canvas tooltip](https://susiwen8.github.io/echarts/gallery/#components) uses `tooltip.renderMode: 'htmlCanvas'`. Return detached DOM or the previous element from `htmlFormatter`. Strings remain literal. Enable `enterable` for controls. The existing `html` overlay remains available.
+- [Collision avoidance](https://susiwen8.github.io/echarts/gallery/#avoidance) uses `label.htmlLayout: {avoidOverlap: true, diagnostics: true}` and optional `htmlPriority`. Inspect placement decisions with `chart.getHTMLLabelLayout()`.
+- [Chart morph](https://susiwen8.github.io/echarts/gallery/lab.html#morph) keeps a focused control through a one-to-one type change. Use Universal Transition with stable series and data IDs, an explicit `htmlKey` and the same formatter returning its previous element. Split or merged groups and inactive controls do not have guaranteed identity.
+
 ## Compatibility and evidence
 
 | Environment | Expected behavior | Evidence in this round |

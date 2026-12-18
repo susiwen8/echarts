@@ -15,7 +15,7 @@
 - [中文示例](https://susiwen8.github.io/echarts/gallery/zh/) · [English](https://susiwen8.github.io/echarts/gallery/) · [ZRender 模式对比](https://susiwen8.github.io/echarts/gallery/modes.html#auto)
 - [Vue、React、Svelte](https://susiwen8.github.io/echarts/gallery/frameworks.html) · [10 种模板与五档性能测试](https://susiwen8.github.io/echarts/gallery/benchmark.html)
 
-24 个图表示例使用原生分支。部分系列需要在布局完成后通过示例代码访问宿主图元。自动避让和快照选择也在示例层实现，详见 [构建和 API 边界](./gallery/README.md)。
+24 个图表示例直接通过 setOption 注册标签。内核负责标签布局和跨图表节点复用。ZRender 模式对比页仍由示例选择快照或 Live DOM，详见 [构建和 API 边界](./gallery/README.md)。
 
 ## 快速运行
 
@@ -72,7 +72,7 @@ if (await chart.whenHTMLTextReady()) {
 - SVG、SSR 和缺少浏览器 API 时不会调用 HTML 工厂。首帧可能短暂显示普通文字。每个 DOM 节点归属一个实际 Canvas，交互元素宜放在最上层，其他图层可能截获事件。
 - setOption 或状态切换后可等待 chart.whenHTMLTextReady(timeoutMs)，默认 2500 毫秒，包含 lazyUpdate 和 silent 更新等待时间。finished 会等待当前 HTML 首次绘制。返回值表示当前绘制是否完成，回退后没有等待项也会返回 true。超时或首次原生绘制失败返回 false。若就绪检查时文档正在加载字体，会等待字体加载后的重绘。后续动画、尚未发起的字体请求和外部图片需单独等待。
 - 含 HTML 的画布导出会合成已有图层。提高导出倍率不会额外增加原始像素细节，建议初始化时指定目标倍率。
-- 支持常规系列标签、AxisBuilder 生成的轴刻度、图例条目、graphic、custom 和附加 textContent。原有富文本语法不变。暂不支持渐进渲染和虚拟图层交互。
+- 支持常规系列标签、AxisBuilder 生成的轴刻度与轴名、标题与副标题、图例条目、graphic、custom 和附加 textContent。原有富文本语法不变。暂不支持渐进渲染和虚拟图层交互。
 
 ## 增量更新与交互状态
 
@@ -112,11 +112,65 @@ chart.setOption({series: [series]}, {lazyUpdate: true});
 const painted = await chart.whenHTMLTextReady(2500);
 ```
 
-- 复用范围是 ECharts 数据更新后保留的同一个标签和同一个状态。`htmlKey` 默认取原始数据索引。跨系列或重建图元时不会搬移节点。排序时请同时为数据设置稳定的 `id`。
+- 复用范围是 ECharts 数据更新后保留的同一个标签和同一个状态。`htmlKey` 默认取原始数据索引。普通更新不跨系列搬移节点，开启 Universal Transition 的一对一切换见下文。排序时请同时为数据设置稳定的 `id`。
 - `htmlVersion` 可以是字符串、数字或回调。只有工厂引用、键和显式版本都不变时，才跳过工厂。版本应覆盖内容、样式和事件依赖。省略版本时每次都调用工厂，仍可原地更新 `previous` 并返回它。避免重复注册监听器。
 - `emphasis.label`、`select.label` 和 `blur.label` 可单独配置工厂、键与版本。默认沿用普通状态的 HTML，指定 `renderMode: 'richText'` 可切回文字。独立模板在设置选项时创建，切换状态会替换挂载的节点。
 - HTML 工厂、键或版本回调抛错时，当前标签使用文字回退，下次更新重试。此保护仅覆盖新增的 HTML 回调。SVG、SSR 以及不支持该 API 的浏览器会跳过所有 HTML 回调。
 - 基准页面的 **Compare 500 label updates** 对比相同位图缓存配置下新建和复用节点的开销。每组预热两次，再取七次从 `setOption` 到绘制就绪的中位数。两种数据场景分别为全部不变和只改一个标签。时间受浏览器和机器负载影响，自动测试只对调用次数和渲染结果做断言。
+
+## 组件和系列标签
+
+在下列配置对象上设置 `renderMode: 'html'` 和 `htmlFormatter(params, previous)`。保留原文字配置用于不支持的环境。组件布局重建文字对象时，`previous` 可能为空。
+
+| 配置 | 回调数据 |
+| --- | --- |
+| `title.textStyle`、`title.subtextStyle` | `text`、`target`、`componentIndex` |
+| `xAxis.nameTextStyle`、`yAxis.nameTextStyle`、`radar.axisName` | `name`、`text`、`axisDim`、`axisIndex` |
+| `gauge.title`、`gauge.detail` | 系列数据、`labelRole` 和目标字符串 `text`，HTML 数值更新到目标值，不逐帧插值 |
+| `graph.edgeLabel`、`chord.edgeLabel`、`sankey.edgeLabel` | `dataType: 'edge'`，端点可从 `data` 读取 |
+| `sankey.label`、`markLine.label`、`lines.label` | 节点或路径的数据参数，多段线路支持按路径长度定位中点 |
+| `radar.label` | 额外提供 `dimensionIndex`、`indicatorName`、`dimensionValue` |
+| `treemap.label`、`treemap.upperLabel` | `labelRole`、`availableWidth`、`availableHeight` |
+
+地图、旭日图、主题河流、箱线图、K 线图和平行坐标也可使用系列标签。仅覆盖有独立图元的常规路径。批量绘制、渐进渲染和栅格化地理热力图没有逐条 HTML 标签。
+
+## 画布内提示框
+
+[组合图示例](https://susiwen8.github.io/echarts/gallery/#components) 使用 `tooltip.renderMode: 'htmlCanvas'`。已有的 `'html'` 模式保留外部 DOM 行为。画布内模式按 richText 规则定位并默认限制在画布内。鼠标交互需要 `enterable: true`。普通 formatter 可以返回节点、纯文字或通过回调异步更新。字符串不会解析为 HTML。浏览器缺少原生绘制能力时跳过 HTML 工厂，使用普通文字提示。
+
+```js
+chart.setOption({
+    tooltip: {
+        trigger: 'item', renderMode: 'htmlCanvas', enterable: true,
+        formatter: '{b} · {c}',
+        htmlFormatter(p, previous) {
+            const button = previous || document.createElement('button');
+            button.textContent = p.name + ' · ' + p.value;
+            button.onclick = () => console.log(p.dataIndex);
+            return button;
+        }
+    }
+});
+```
+
+## 自动避让与跨图表动画
+
+[避让示例](https://susiwen8.github.io/echarts/gallery/#avoidance) 使用系列标签的 `htmlLayout`。模块化构建需注册 `LabelLayout`。按优先级从高到低排布，其他固定的系列 HTML 标签占位。默认尝试原位、上、下、右、左。间距和最大偏移量以 CSS 像素计。无合适位置时默认隐藏，`overflow: 'keep'` 保留原位置。尺寸由外部内容改变后可调用 `chart.updateLabelLayout()`。
+
+```js
+const label = {
+    show: true, renderMode: 'html', htmlFormatter: makeCard,
+    htmlPriority: p => Number(p.value[2]),
+    htmlLayout: {
+        avoidOverlap: true, candidates: ['current', 'top', 'bottom'],
+        gap: 4, maxShift: 16, overflow: 'hide', diagnostics: true
+    }
+};
+// 将 label 传入 series 并完成布局后读取统计
+const {moved, hidden, diagnostics} = chart.getHTMLLabelLayout();
+```
+
+[跨图表示例](https://susiwen8.github.io/echarts/gallery/lab.html#morph) 只有一个系列。启用 `universalTransition: true`，保持稳定的系列 id 或单一 seriesKey、唯一的数据 id、显式的 htmlKey 和同一个 htmlFormatter 函数。工厂更新并返回 previous 即可保留普通状态节点。支持柱状图、饼图、散点图之间的一对一转换。拆分、合并、键冲突、已卸载节点或更换工厂时不要依赖 DOM 身份。键盘聚焦标签后用左右方向键验证。
 
 ## 回归测试
 

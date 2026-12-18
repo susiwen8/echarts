@@ -28,6 +28,11 @@ if (new URLSearchParams(location.search).has('fallback')) {
 }
 </script>
 <script src="./echarts.js"></script>
+<script src="./component-test.js"></script>
+<script src="./series-test.js"></script>
+<script src="./layout-test.js"></script>
+<script src="./tooltip-canvas-test.js"></script>
+<script src="./transition-test.js"></script>
 <script src="./regression.js"></script>
 <script>
 const report = document.getElementById('log');
@@ -102,6 +107,11 @@ async function suite() {
     await test(native);
     await componentRegression(root, native, 'canvas');
     await componentRegression(root, native, 'svg');
+    await checkHTMLComponents(echarts, root, native);
+    await checkHTMLSeries(echarts, root, native);
+    await checkHTMLLayout(echarts, root, native);
+    await checkCanvasTooltip(echarts, root, native);
+    await checkHTMLTransition(echarts, root, native);
     if (native) {
         await seriesRegression(root);
         await reuseRegression(root);

@@ -17,6 +17,7 @@
 * under the License.
 */
 import * as zrender from 'zrender/src/zrender';
+import {getHTMLLayoutResult} from '../label/htmlLabelLayout';
 import {supportsHTMLText} from 'zrender/src/graphic/HTMLText';
 import {
     assert,
@@ -720,6 +721,11 @@ class ECharts extends Eventful<ECEventDefinition> {
 
     getZr(): zrender.ZRenderType {
         return this._zr;
+    }
+
+    /** Latest placement counts and optional screen-space diagnostics. */
+    getHTMLLabelLayout() {
+        return getHTMLLayoutResult(this._api);
     }
 
     /** Wait for the pending option and its HTML paint within a single timeout budget. */

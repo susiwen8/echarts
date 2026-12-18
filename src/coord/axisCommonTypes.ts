@@ -249,7 +249,14 @@ export interface TimeAxisBaseOption extends NumericAxisBaseOptionCommon {
 
 export type AxisTickOptionUnion = AxisBaseOptionCommon['axisTick'] | CategoryAxisBaseOption['axisTick'];
 
-interface AxisNameTextStyleOption extends LabelCommonOption {
+interface AxisNameHTMLParams {
+    name: string
+    text: string
+    axisIndex: number
+    axisDim: string
+}
+
+interface AxisNameTextStyleOption extends LabelCommonOption, HTMLTextOption<AxisNameHTMLParams> {
     rich?: RichTextOption
 }
 

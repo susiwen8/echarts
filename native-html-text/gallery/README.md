@@ -2,7 +2,7 @@
 
 [中文](https://susiwen8.github.io/echarts/gallery/zh/) · [English](https://susiwen8.github.io/echarts/gallery/)
 
-The 24 chart examples share data, CSS, templates and host/layout helpers adapted
+The 24 chart examples share data, CSS and templates adapted
 from the MIT-licensed echarts-html-label gallery. See LICENSE-MIT.txt.
 The browser loads ECharts and ZRender built from the native forks. No extension
 bundle or DOM overlay is used.
@@ -10,10 +10,10 @@ bundle or DOM overlay is used.
 - Start with `demo.ts`, `scenes.ts` and `avoidance.ts`. Switch between HTMLText
   and ordinary text, inspect the TypeScript on the page, then export a 3× PNG.
 - `renderMode: 'html'` and `htmlFormatter` are native fork options. Some chart
-  types need the final geometry. `native.ts` and `hosts.ts` reach into model
-  and view internals and attach DOM to the existing ZRender Text. These
-  helpers depend on this fork. `htmlLayout` and `htmlPriority` are read by
-  the gallery placement code in `layout.ts`.
+  types also expose layout context, including radar dimensions and treemap
+  content bounds. The examples use public options for components, markers,
+  edge labels and the canvas tooltip. The label layout pass handles
+  `htmlLayout` and `htmlPriority`. Read counts via `chart.getHTMLLabelLayout()`.
 - `frameworks/` mounts a Vue, React or Svelte component per datum. A component
   is retained until its framework or value changes. Compare series labels
   with graphic elements on the same data.
@@ -27,7 +27,7 @@ bundle or DOM overlay is used.
 
 Try [editable bars](https://susiwen8.github.io/echarts/gallery/lab.html#edit), a [simulated stock feed](https://susiwen8.github.io/echarts/gallery/lab.html#market), an [expandable team](https://susiwen8.github.io/echarts/gallery/lab.html#org) and [chart morphs](https://susiwen8.github.io/echarts/gallery/lab.html#morph). Edit a quarterly target with Enter, or use Escape to cancel. The stock feed runs locally and pauses while the page is hidden.
 
-The morph example uses ECharts Universal Transition for paths and a persistent scatter series for the HTML controls. Focus a label and press Left or Right to keep the same button while changing chart types. The example computes the label positions for these three layouts. Browsers without live drawing get ordinary chart text and controls below the chart.
+The morph example sets `universalTransition: true` on a single series. Use stable series and data IDs, a unique `htmlKey` and the same factory returning its previous node. Focus a label and press Left or Right to keep the same button while changing chart types. Browsers without live drawing get ordinary chart text and controls below the chart.
 
 ## Build and verify
 

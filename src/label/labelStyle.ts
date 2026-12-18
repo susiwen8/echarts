@@ -48,6 +48,8 @@ import { SPECIAL_STATES, DISPLAY_STATES } from '../util/states';
 import { deprecateReplaceLog, warn } from '../util/log';
 import { makeInner, interpolateRawValues } from '../util/model';
 import SeriesData from '../data/SeriesData';
+import { configureHTMLLayout } from './htmlLabelLayout';
+import { takeHTMLLabel, moveHTMLLabel } from '../animation/htmlLabelTransition';
 import { initProps, updateProps } from '../util/graphic';
 
 type TextCommonParams = {
@@ -108,6 +110,7 @@ interface SetLabelStyleOpt<TLabelDataIndex> extends TextCommonParams {
     };
     labelDataIndex?: TLabelDataIndex;
     labelDimIndex?: number;
+    htmlParams?: Partial<CallbackDataParams>;
 
     /**
      * Inject a setter of text for the text animation case.
@@ -242,12 +245,15 @@ interface HTMLLabelEntry {
 
 type HTMLLabelCache = Partial<Record<DisplayState, HTMLLabelEntry>>;
 
-// Cache ownership follows ECharts' data diff. Never move nodes between labels,
-// series or charts, even when callers supply identical keys.
-function setHTMLLabel<T>(
+// Ordinary updates follow the data diff. Only a matched universal transition
+// can offer a previous label belonging to a different series view.
+export function setHTMLLabel<T>(
     text: ZRText, style: TextStyleProps, model: Model<SeriesLabelOption>,
     state: DisplayState, opt: SetLabelStyleOpt<T>, inheritHTML: boolean, show: boolean
 ) {
+    if (state === 'normal') {
+        configureHTMLLayout(text);
+    }
     const mode = model.get('renderMode');
     const enabled = mode === 'html' || (mode == null && inheritHTML);
     const factory = enabled && model.get('htmlFormatter');
@@ -273,11 +279,22 @@ function setHTMLLabel<T>(
     opt.labelFetcher.getFormattedLabel(
         opt.labelDataIndex, state, null, opt.labelDimIndex, (params: CallbackDataParams) => {
             try {
+                if (opt.htmlParams) {
+                    extend(params, opt.htmlParams);
+                }
+                if (state === 'normal') {
+                    configureHTMLLayout(text, model, params);
+                }
                 const keyFn = model.get('htmlKey');
                 const versionFn = model.get('htmlVersion');
                 const key = keyFn ? keyFn(params) : params.dataIndex;
                 const version = isFunction(versionFn) ? versionFn(params) : versionFn;
-                const previous = old && old.factory === factory && old.key === key ? old : null;
+                const transfer = !old && keyFn && state === 'normal' && typeof opt.labelDataIndex === 'number'
+                    ? takeHTMLLabel(opt.labelFetcher, opt.labelDataIndex) : null;
+                const source = transfer && transfer.source;
+                const normal = source && labelInner(source).htmlLabels?.normal;
+                const candidate = normal && normal.node === source.style.html ? normal : old;
+                const previous = candidate && candidate.factory === factory && candidate.key === key ? candidate : null;
                 if (previous && version != null && previous.version === version) {
                     cache[state] = previous;
                     style.html = previous.node;
@@ -292,6 +309,10 @@ function setHTMLLabel<T>(
                         style.html = node;
                         style.htmlRevision = revision;
                     }
+                }
+                if (source && previous && style.html === previous.node) {
+                    moveHTMLLabel(transfer, text);
+                    labelInner(source).htmlLabels = null;
                 }
             }
             catch (err) {

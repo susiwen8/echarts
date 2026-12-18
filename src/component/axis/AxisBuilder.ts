@@ -932,6 +932,12 @@ const builders: Record<AxisBuilderAxisPartName, AxisElementsBuilder> = {
             z2: 1
         }) as AxisLabelText;
 
+        if (axisModel.ecModel.supportsHTMLText && textStyleModel.get('renderMode') === 'html') {
+            applyHTMLText(textEl, {
+                renderMode: 'html', htmlFormatter: textStyleModel.get('htmlFormatter')
+            }, {name, text: name, axisIndex: axisModel.componentIndex, axisDim: axisModel.axis.dim});
+        }
+
         graphic.setTooltipConfig({
             el: textEl,
             componentModel: axisModel,

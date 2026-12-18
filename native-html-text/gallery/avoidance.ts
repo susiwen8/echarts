@@ -83,7 +83,7 @@ const avoidance = (() => {
     const active=result.mode==='html' || result.reason==='empty';
     const boxes=!!trace && checked('stationBoxes');
     const paths=!!trace && checked('stationPaths') && checked('avoidEnabled');
-    $('stationVisible').textContent=active?String(result.rendered+result.reused-(layout?.hidden??0)):'—';
+    $('stationVisible').textContent=active?String(result.rendered+result.reused):'—';
     $('stationMoved').textContent=active?String(layout?.moved??0):'—';
     $('stationHidden').textContent=active?String(layout?.hidden??0):'—';
     $('stationTime').textContent=trace && checked('avoidEnabled')?trace.elapsedMs.toFixed(2)+' ms':'—';

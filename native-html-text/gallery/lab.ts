@@ -206,26 +206,16 @@
       id: names[i], name: names[i], itemStyle: {color: palette[i], opacity: 1},
       value: shape === 'pie' ? v : shape === 'bar' ? xy[i] : points[i]
     }));
-    // UniversalTransition morphs paths. A second, persistent scatter series
-    // interpolates label centers on the same clock without reparenting inputs.
-    let start = 0;
-    const data = shares.map((v, i) => {
-      const angle = (start + v / 2) * Math.PI / 50;
-      start += v;
-      const pie = [50 + 72 * radius * Math.sin(angle) / w, 50 + 72 * radius * Math.cos(angle) / h];
-      const bar = [xy[i][0], xy[i][1] + 7];
-      return {name: names[i], id: names[i], value: shape === 'pie' ? pie : shape === 'bar' ? bar : points[i]};
-    });
     byId('metric').textContent = '渠道占比';
     summary.textContent = '已选 ' + names[selected] + ' · ' + shares[selected] + '%';
     actions.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.id === shape)));
     const geometry = shape === 'pie' ? {radius: [radius * .44, radius], center: ['50%', '50%'],
-      label: {show: false}, labelLine: {show: false}}
+      avoidLabelOverlap: false, labelLine: {show: false}}
       : shape === 'bar' ? {barWidth: Math.min(100, w * .15)}
       : {symbolSize: (_: unknown, p: LabParams) => Math.min(w * .23, shares[p.dataIndex] * 3.9)};
     return {...plane(), series: [
-      {id: 'distribution', type: shape, universalTransition: true, data: seriesData, ...geometry},
-      {...anchors(), data, label: {...label(badge), position: 'inside', color: '#17213e',
+      {id: 'distribution', type: shape, universalTransition: true, data: seriesData, ...geometry,
+        label: {...label(badge), position: shape === 'bar' ? 'top' : 'inside', color: '#17213e',
         formatter: (p: LabParams) => p.name + ' ' + shares[p.dataIndex] + '%'}}
     ]};
   }

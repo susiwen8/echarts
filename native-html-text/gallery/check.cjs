@@ -52,7 +52,13 @@ async function checkLab(page, url) {
         const result = await tag.evaluate(async node => {
             const chart = echarts.getInstanceByDom(document.getElementById('chart'));
             const series = i => chart.getModel().getSeriesByIndex(i);
-            const pos = () => series(1).getData().getItemGraphicEl(1).getComputedTransform()[4];
+            const pos = () => {
+                const host = series(0).getData().getItemGraphicEl(1);
+                const text = (host.isGroup ? host.childAt(0) : host).getTextContent();
+                const rect = text.getBoundingRect().clone();
+                rect.applyTransform(text.getComputedTransform());
+                return rect.x + rect.width / 2;
+            };
             const start = pos();
             node.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
             const samples = [];
@@ -157,7 +163,7 @@ async function run() {
             }
             console.log(locale||'en/',ids.length,'charts and plain text');
             await page.click('#toggleSource');
-            for (const file of ['native.ts','hosts.ts','layout.ts','demo.ts','demo.js','demo.css']) {
+            for (const file of ['native.ts','demo.ts','demo.js','demo.css']) {
                 await page.click('[data-file="'+file+'"]');
                 assert.ok((await page.locator('#sourceCode').textContent()).length>500);
             }
