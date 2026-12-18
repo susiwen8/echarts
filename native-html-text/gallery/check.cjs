@@ -52,12 +52,17 @@ async function run() {
             await page.goto(url(locale+'frameworks.html'));
             for (const name of ['vue','react','svelte']) {
                 await page.click('#frameworks a[href="#'+name+'"]');
+                await page.waitForSelector('#frameworks a[href="#'+name+'"][aria-current]');
                 for (const id of ['declarative','imperative']) {
+                    console.log(locale||'zh/',name,id);
                     await page.click('#'+id);
+                    await page.waitForSelector('#status[data-mode="html"]');
                     await wait(5);
                     await page.click('#change');
-                    await page.waitForFunction(amount=>document.querySelector('canvas b')?.textContent===amount,
-                        id==='declarative'?'854':'721');
+                    await page.waitForSelector('#status[data-mode="html"]');
+                    await wait(5);
+                    assert.ok((await page.locator('canvas b').allTextContents()).includes(
+                        id==='declarative'?'854':'721'));
                 }
             }
             await page.goto(url(locale+'modes.html')+'#auto');
@@ -65,6 +70,19 @@ async function run() {
                 await page.click('nav a[href="#'+mode+'"]');
                 await page.waitForFunction(n=>document.querySelector('#counts').textContent.startsWith('Live DOM '+n),n);
                 await wait(n);
+                // DOM counts alone miss a transparent Image after the scratch
+                // canvas has been disposed. Sample inside each label, above the bar.
+                const painted=await page.evaluate(()=>{
+                    const canvas=document.querySelector('#chart canvas');
+                    const ctx=canvas.getContext('2d');
+                    return [70,55,84,62].map((value,i)=>{
+                        const x=(i+.5)*canvas.width/4;
+                        const y=(310-value*2.4-26)*2;
+                        const pixels=ctx.getImageData(x-40,y-15,80,30).data;
+                        return pixels.some((v,j)=>j%4===3 && v>0);
+                    });
+                });
+                assert.deepEqual(painted,[true,true,true,true],mode);
                 if (n) {
                     const button=page.locator('canvas button').first();
                     const old=await button.textContent();

@@ -25,6 +25,9 @@ async function update() {
   const value = {type:'value', min:0, max:1000} as const;
   const native = {show:true, position:narrow ? 'right' as const : 'top' as const, formatter:'{c}'};
   let reused=0;
+  // notMerge creates new label owners. A native formatter can only
+  // return a detached root or the previous node of the same owner.
+  for (const entry of mounted.values()) entry.node.remove();
   if (supported) data.forEach((amount,i)=>{
     const key=framework+'-'+amount;
     const previous=mounted.get(i);
@@ -51,6 +54,7 @@ async function update() {
     if (link.hash === '#'+framework) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
+  el('status').dataset.mode='pending';
   el('stats').textContent = '';
   el('status').textContent = '正在绘制…';
   const start = performance.now();
