@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Frameworks · ECharts · HTMLText</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="demo.css">
+  <script defer src="language.js"></script>
+  <script defer src="../../echarts.js"></script>
+  <script defer src="frameworks.js"></script>
+  <script defer src="framework-sources.js"></script>
+  <script defer src="source-viewer.js"></script>
+</head>
+<body class="framework-demo">
+<header><div class="wrap row">
+  <a class="brand" href="index.html"><img src="icon.svg" width="34" height="34" alt="">ECharts · HTMLText</a>
+  <nav><a href="index.html">Back to examples</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro row">
+    <div><h1>Component labels</h1><p>Switch frameworks and APIs to compare component updates and reuse.</p></div>
+    <div class="actions"><button id="change">Update first item</button><button class="primary" id="save">Export PNG <small>3×</small></button></div>
+  </div>
+  <section aria-label="Component label examples">
+    <div class="toolbar row">
+      <nav id="frameworks" aria-label="Framework">
+        <a href="#vue">Vue 3</a><a href="#react">React</a><a href="#svelte">Svelte 5</a>
+      </nav>
+
+      <div class="modes" role="group" aria-label="Integration">
+        <button id="declarative" aria-pressed="true">series.label</button>
+        <button id="imperative" aria-pressed="false">graphic</button>
+      </div>
+    </div>
+    <div class="caption row"><h2>Monthly sales by city</h2><span id="unit">Target 1,000 units · Sample data</span></div>
+    <div id="chart" style="position:relative" role="img" aria-label="Sales by city and progress toward the target"></div>
+    <div class="metrics row"><div><code id="method">chart.setOption</code><span id="status" role="status"></span><span id="stats"></span></div><button id="again">Render again</button></div>
+  </section>
+  <p id="notice" role="status"></p>
+  <div class="notes row"><p>See both approaches in main.ts.</p>
+    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><span>View source</span></button>
+  </div>
+  <section id="sourcePanel" aria-label="Example source" hidden>
+    <div class="row source-head">
+      <div role="group" aria-label="Source files">
+        <button data-file="labels.tsx" aria-pressed="true">labels.tsx</button>
+        <button data-file="Sales.vue" aria-pressed="false">Sales.vue</button>
+        <button data-file="Sales.tsx" aria-pressed="false">Sales.tsx</button>
+        <button data-file="Sales.svelte" aria-pressed="false">Sales.svelte</button>
+        <button data-file="main.ts" aria-pressed="false">main.ts</button>
+      </div>
+      <button id="copySource"><span role="status">Copy code</span></button>
+    </div>
+    <pre tabindex="0" aria-label="Source code"><code id="sourceCode"></code></pre>
+  </section>
+</main>
+</body>
+</html>

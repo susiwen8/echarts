@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Templates & benchmarks · ECharts · HTMLText</title>
+  <meta name="description" content="Compare cold and warm label rendering across scatter plot sizes.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="demo.css">
+  <script defer src="language.js"></script>
+  <script defer src="../../echarts.js"></script>
+  <script defer src="templates.js"></script>
+  <script defer src="viewport.js"></script>
+  <script defer src="benchmark.js"></script>
+  <script defer src="source-files.js"></script>
+  <script defer src="source-viewer.js"></script>
+</head>
+<body class="bench">
+<header><div class="wrap row">
+  <a class="brand" href="index.html"><img src="icon.svg" width="34" height="34" alt="">ECharts · HTMLText</a>
+  <nav><a href="index.html">Back to examples</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro row">
+    <div><h1>Templates & benchmarks</h1><p>Choose a template and zoom with the slider to see how many points are visible and how many labels are reused.</p></div>
+    <button class="primary" id="run">Run all sizes</button>
+  </div>
+  <div id="gallery" role="group" aria-label="Label templates"></div>
+  <section>
+    <div class="toolbar row">
+      <div class="actions"><label>Points <select id="count" aria-label="Points">
+        <option>100</option><option>500</option><option selected>1000</option><option>5000</option><option>10000</option>
+      </select></label><label><input id="lod" type="checkbox">Simplify dense labels</label><label><input id="large" type="checkbox" checked>Large mode</label></div>
+      <button id="repeat">Render again</button>
+    </div>
+    <div id="chart" role="img" aria-label="Scatter plot with sample data"></div>
+    <div id="readings" class="metrics"></div>
+  </section>
+  <p id="notice" role="status"></p>
+  <div class="notes row"><h2>Results on this device <small id="config"></small></h2>
+    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><span>View source</span></button>
+  </div>
+  <section id="sourcePanel" aria-label="Example source" hidden>
+    <div class="row source-head">
+      <div role="group" aria-label="Source files">
+        <button data-file="benchmark.ts" aria-pressed="true">benchmark.ts</button>
+        <button data-file="benchmark.js" aria-pressed="false">benchmark.js</button>
+        <button data-file="templates.ts" aria-pressed="false">templates.ts</button>
+        <button data-file="viewport.ts" aria-pressed="false">viewport.ts</button>
+        <button data-file="demo.css" aria-pressed="false">demo.css</button>
+      </div>
+      <button id="copySource" aria-label="Copy the entire source file">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></svg>
+        <span role="status">Copy code</span>
+      </button>
+    </div>
+    <div id="shortcuts" role="group" aria-label="Jump to code">
+      <button id="chartSource"></button>
+      <button id="tileSource">Label templates</button>
+      <button id="setupSource">Native setup</button>
+    </div>
+    <pre tabindex="0" aria-label="Source code"><code id="sourceCode"></code></pre>
+  </section>
+
+  <section class="results">
+    <table><thead><tr><th>Points</th><th>Initial labels</th><th>Cold</th><th>Warm</th><th>Hit rate</th><th>Zoom FPS</th><th>Peak nodes</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7">Select “Run all sizes” to benchmark this device</td></tr></tbody>
+    </table>
+  </section>
+  <p class="foot">Large mode starts at 2,000 points. All runs share a random seed and show up to 60 labels. Cold and warm timings cover labels only. FPS includes 24 chart zoom updates, waiting for HTMLText and the next frame. Node counts include only visible HTMLText. Keep the tab in the foreground.</p>
+</main>
+</body>
+</html>

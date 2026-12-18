@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HTML 标签示例 · ECharts · HTMLText</title>
+  <meta name="description" content="探索 Apache ECharts 6 的 24 个 HTML-in-Canvas 标签示例，查看 TypeScript、切换普通文字并导出 PNG。">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="demo.css">
+  <script defer src="language.js"></script>
+  <script defer src="../echarts.js"></script>
+  <script defer src="hosts.js"></script>
+  <script defer src="layout.js"></script>
+  <script defer src="native.js"></script>
+  <script defer src="avoidance.js"></script>
+  <script defer src="scenes.js"></script>
+  <script defer src="demo.js"></script>
+  <script defer src="source-files.js"></script>
+  <script defer src="source-viewer.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap row">
+    <div class="brand">
+      <img src="icon.svg" width="34" height="34" alt="">
+      ECharts · HTMLText <small>Native</small>
+    </div>
+    <nav>
+      <a href="https://github.com/susiwen8/echarts/blob/feat/native-html-text/native-html-text/README.md">接入文档</a>
+      <a href="modes.html">ZRender</a>
+      <a href="frameworks.html">框架组件</a>
+      <a href="benchmark.html">模板与性能</a>
+      <a href="https://github.com/susiwen8/echarts/tree/feat/native-html-text" class="repo">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2.18c-3.21.7-3.89-1.36-3.89-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.74-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.51-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.77.12 3.06.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.41-5.27 5.7.42.36.78 1.06.78 2.14v3.19c0 .31.21.67.8.55A11.5 11.5 0 0 0 12 .7Z"/></svg>
+        GitHub
+      </a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro row">
+    <div>
+      <h1>HTML 标签示例</h1>
+      <p>24 个 ECharts 示例，切换 HTMLText 和普通文字，查看对应的 TypeScript 源码。</p>
+    </div>
+    <div class="actions">
+      <button id="change"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>更新数据</button>
+      <button class="primary" id="save" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出 PNG <small>3×</small></button>
+    </div>
+  </div>
+  <section class="catalog" aria-label="图表示例">
+    <nav aria-label="选择图表" id="examples"></nav>
+    <div class="stage">
+      <div class="toolbar row">
+        <div><h2 id="title"></h2><span id="unit"></span></div>
+        <div class="modes" role="group" aria-label="渲染方式">
+          <button id="cssMode" aria-pressed="false">HTML-in-Canvas</button>
+          <button id="richMode" aria-pressed="false">普通文字</button>
+        </div>
+      </div>
+      <div id="avoidControls" hidden>
+        <div class="station-row">
+          <label class="avoid-switch"><input id="avoidEnabled" type="checkbox" role="switch" checked>自动避让</label>
+          <label>站点<select id="stationCount"><option>50</option><option selected>100</option><option>250</option><option>500</option><option>1000</option></select></label>
+          <label>间距<input id="stationGap" type="range" min="0" max="20" value="5"><output id="gapValue" for="stationGap">5 px</output></label>
+          <label>方向<select id="stationDirection"><option value="all">四向</option><option value="vertical">上下</option><option value="horizontal">左右</option><option value="original">仅原位</option></select></label>
+          <label>优先级<select id="stationPriority"><option value="high">客流高优先</option><option value="low">客流低优先</option><option value="index">数据顺序</option></select></label>
+        </div>
+        <div class="station-row">
+          <label><input type="checkbox" id="stationBoxes">碰撞框</label>
+          <label><input type="checkbox" id="stationPaths">移动轨迹</label>
+          <button id="stationZoomIn">放大</button><button id="stationReset">重置视图</button>
+        </div>
+      </div>
+      <div id="chart" style="position:relative" role="img" aria-label="正在加载图表"></div>
+      <div id="avoidReport" hidden>
+        <div id="guideKey"></div>
+        <div class="station-summary" role="status">
+          <span>已显示 <b id="stationVisible">—</b></span>
+          <span>已移动 <b id="stationMoved">—</b></span>
+          <span>已隐藏 <b id="stationHidden">—</b></span>
+          <span>布局耗时 <b id="stationTime">—</b></span>
+        </div>
+      </div>
+      <div id="detail" role="status" hidden></div>
+      <div class="metrics row">
+        <div><span id="status" role="status">正在初始化…</span><span id="stats"></span></div>
+        <span class="replay"><button id="patch" disabled>更新首项</button>
+        <button id="again" title="用相同数据再次渲染，查看标签缓存命中情况">重复渲染</button></span>
+      </div>
+    </div>
+  </section>
+  <noscript>请启用 JavaScript 查看在线示例。</noscript>
+  <p id="notice" role="status"></p>
+  <div class="notes row">
+    <p id="note"></p>
+    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg><span>查看示例源码</span></button>
+  </div>
+  <section id="sourcePanel" aria-label="示例源码" hidden>
+    <div class="row source-head">
+      <div role="group" aria-label="源码文件">
+        <button data-file="demo.ts" aria-pressed="true">demo.ts</button>
+        <button data-file="demo.js" aria-pressed="false">demo.js</button>
+        <button data-file="native.ts" aria-pressed="false">native.ts</button>
+        <button data-file="hosts.ts" aria-pressed="false">hosts.ts</button>
+        <button data-file="layout.ts" aria-pressed="false">layout.ts</button>
+        <button data-file="demo.css" aria-pressed="false">demo.css</button>
+      </div>
+      <button id="copySource" aria-label="复制当前文件的完整源码">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></svg>
+        <span role="status">复制源码</span>
+      </button>
+    </div>
+    <div id="shortcuts" role="group" aria-label="定位源码">
+      <button id="chartSource"></button>
+      <button id="tileSource">标签模板</button>
+      <button id="setupSource">原生接入</button>
+    </div>
+    <pre tabindex="0" aria-label="源码内容"><code id="sourceCode"></code></pre>
+  </section>
+</main>
+</body>
+</html>
