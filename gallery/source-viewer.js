@@ -44,7 +44,7 @@
   }
 
   function showChart() {
-    if (file === 'native.ts') { locate('function bindNative('); return; }
+    if (file === 'native.ts') { locate('function settleNative('); return; }
     if (file === 'demo.css' && !document.body.classList.contains('mode-demo')) {
       const markers = { avoidance: '.station-tile {', people: '.cast-card {', stocks: '.stock-tile {', kpi: '.metric-card {',
         graph: '.ehl-person {', calendar: '.ehl-day {',

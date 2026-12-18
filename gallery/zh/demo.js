@@ -532,6 +532,23 @@ function nativeOption(type, items) {
     const series = option.series[0];
     const mode = { renderMode: 'html' };
     if (type === 'components') {
+        for (const target of ['title', 'subtext']) {
+            const style = target === 'title' ? 'textStyle' : 'subtextStyle';
+            option.title[style] = { ...option.title[style], ...mode,
+                htmlFormatter: ({ text }) => componentRenderer({ target, name: text, dataIndex: 0 }) };
+        }
+        for (const target of ['markPoint', 'markLine']) {
+            Object.assign(series[target].label, mode, {
+                htmlFormatter: (p) => componentRenderer({ ...p, target })
+            });
+        }
+        option.tooltip = { ...option.tooltip, renderMode: 'htmlCanvas', confine: true,
+            htmlFormatter: (params, previous) => {
+                const node = previous ?? document.createElement('strong');
+                node.className = 'component-label';
+                node.textContent = params.map(p => p.name + ' · ' + p.value).join(' / ');
+                return node;
+            } };
         option.legend = { ...option.legend, ...mode, htmlFormatter: (p) => componentRenderer({ ...p, target: 'legend' }) };
         option.xAxis.axisLabel = { ...option.xAxis.axisLabel, ...mode,
             htmlFormatter: (p) => componentRenderer({ target: 'xAxis', name: p.text, dataIndex: p.index }) };
@@ -572,12 +589,11 @@ async function renderExample(type, kind) {
         : isSeries(type) ? { ...seriesExamples.option(type), color: seriesExamples.colors }
             : nativeOption(type, makeChannels(type));
     chart.setOption({ ...option, ...transitions(type) }, { notMerge: kind === 'reset' });
-    return settleNative(chart, type, revision, kind === 'data' || kind === 'patch');
+    return settleNative(chart, revision, kind === 'data' || kind === 'patch');
 }
 avoidance.bind(chart, zoom => void update(zoom ? 'zoom' : 'reset'));
 async function update(kind = 'reset') {
     const job = ++revision;
-    resetLayout();
     const type = currentChart();
     const [, title, unit] = catalog[type];
     const series = isSeries(type);
@@ -617,7 +633,7 @@ async function update(kind = 'reset') {
     $('status').textContent = '正在绘制…';
     $('stats').textContent = '';
     try {
-        const result = kind === 'zoom' && type === 'avoidance' ? await settleNative(chart, type, job) : await renderExample(type, kind);
+        const result = kind === 'zoom' && type === 'avoidance' ? await settleNative(chart, job) : await renderExample(type, kind);
         if (job !== revision || result.mode === 'cancelled')
             return;
         const empty = type === 'avoidance' && html && supported && result.reason === 'empty';
@@ -654,9 +670,6 @@ async function update(kind = 'reset') {
 button('cssMode').disabled = !supported;
 button('cssMode').onclick = () => { html = true; update(); };
 button('richMode').onclick = () => {
-    // Discard post-layout HTML on hosts reused by gauge title and detail.
-    resetLayout();
-    chart.clear();
     html = false;
     update();
 };

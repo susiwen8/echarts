@@ -6870,28 +6870,28 @@ var echarts = (() => {
       if (indexOf(currentStates, stateName) >= 0 && (keepCurrentStates || currentStates.length === 1)) {
         return;
       }
-      let state;
+      let state2;
       if (this.stateProxy && !toNormalState) {
-        state = this.stateProxy(stateName);
+        state2 = this.stateProxy(stateName);
       }
-      if (!state) {
-        state = this.states && this.states[stateName];
+      if (!state2) {
+        state2 = this.states && this.states[stateName];
       }
-      if (!state && !toNormalState) {
+      if (!state2 && !toNormalState) {
         logError(`State ${stateName} not exists.`);
         return;
       }
       if (!toNormalState) {
-        this.saveCurrentToNormalState(state);
+        this.saveCurrentToNormalState(state2);
       }
       const textContent = this._textContent;
-      const useHoverLayer = shouldUseHoverLayer(this, textContent, state, forceUseHoverLayer);
+      const useHoverLayer = shouldUseHoverLayer(this, textContent, state2, forceUseHoverLayer);
       if (useHoverLayer && !this.__inHover) {
         this.__inHover = useHoverLayer;
       }
       this._applyStateObj(
         stateName,
-        state,
+        state2,
         this._normalState,
         keepCurrentStates,
         canTransition(this, noAnimation, animationCfg),
@@ -6920,7 +6920,7 @@ var echarts = (() => {
         this.__inHover = IN_HOVER_LAYER_KIND_NO;
         this.__dirty &= ~REDRAW_BIT;
       }
-      return state;
+      return state2;
     }
     /**
      * Apply multiple states.
@@ -7020,8 +7020,8 @@ var echarts = (() => {
      * Remove state
      * @param state State to remove
      */
-    removeState(state) {
-      const idx = indexOf(this.currentStates, state);
+    removeState(state2) {
+      const idx = indexOf(this.currentStates, state2);
       if (idx >= 0) {
         const currentStates = this.currentStates.slice();
         currentStates.splice(idx, 1);
@@ -7052,22 +7052,22 @@ var echarts = (() => {
     /**
      * Toogle state.
      */
-    toggleState(state, enable) {
+    toggleState(state2, enable) {
       if (enable) {
-        this.useState(state, true);
+        this.useState(state2, true);
       } else {
-        this.removeState(state);
+        this.removeState(state2);
       }
     }
     _mergeStates(states) {
       const mergedState = {};
       let mergedTextConfig;
       for (let i = 0; i < states.length; i++) {
-        const state = states[i];
-        extend(mergedState, state);
-        if (state.textConfig) {
+        const state2 = states[i];
+        extend(mergedState, state2);
+        if (state2.textConfig) {
           mergedTextConfig = mergedTextConfig || {};
-          extend(mergedTextConfig, state.textConfig);
+          extend(mergedTextConfig, state2.textConfig);
         }
       }
       if (mergedTextConfig) {
@@ -7075,17 +7075,17 @@ var echarts = (() => {
       }
       return mergedState;
     }
-    _applyStateObj(stateName, state, normalState, keepCurrentStates, transition, animationCfg) {
+    _applyStateObj(stateName, state2, normalState, keepCurrentStates, transition2, animationCfg) {
       if (this.__inHover === IN_HOVER_LAYER_KIND_ONLY_STYLE_CHANGE) {
         return;
       }
-      const needsRestoreToNormal = !(state && keepCurrentStates);
-      if (state && state.textConfig) {
+      const needsRestoreToNormal = !(state2 && keepCurrentStates);
+      if (state2 && state2.textConfig) {
         this.textConfig = extend(
           {},
           keepCurrentStates ? this.textConfig : normalState.textConfig
         );
-        extend(this.textConfig, state.textConfig);
+        extend(this.textConfig, state2.textConfig);
       } else if (needsRestoreToNormal) {
         if (normalState.textConfig) {
           this.textConfig = normalState.textConfig;
@@ -7095,13 +7095,13 @@ var echarts = (() => {
       let hasTransition = false;
       for (let i = 0; i < PRIMARY_STATES_KEYS.length; i++) {
         const key = PRIMARY_STATES_KEYS[i];
-        const propNeedsTransition = transition && DEFAULT_ANIMATABLE_MAP[key];
-        if (state && state[key] != null) {
+        const propNeedsTransition = transition2 && DEFAULT_ANIMATABLE_MAP[key];
+        if (state2 && state2[key] != null) {
           if (propNeedsTransition) {
             hasTransition = true;
-            transitionTarget[key] = state[key];
+            transitionTarget[key] = state2[key];
           } else {
-            this[key] = state[key];
+            this[key] = state2[key];
           }
         } else if (needsRestoreToNormal) {
           if (normalState[key] != null) {
@@ -7114,13 +7114,13 @@ var echarts = (() => {
           }
         }
       }
-      if (!transition) {
+      if (!transition2) {
         for (let i = 0; i < this.animators.length; i++) {
           const animator = this.animators[i];
           const targetName = animator.targetName;
           if (!animator.getLoop()) {
             animator.__changeFinalValue(
-              targetName ? (state || normalState)[targetName] : state || normalState
+              targetName ? (state2 || normalState)[targetName] : state2 || normalState
             );
           }
         }
@@ -8364,6 +8364,626 @@ var echarts = (() => {
   }
   var version = "6.1.0";
 
+  // ../zrender/src/graphic/helper/image.ts
+  var globalImageCache = new LRU(50);
+  function findExistImage(newImageOrSrc) {
+    if (typeof newImageOrSrc === "string") {
+      const cachedImgObj = globalImageCache.get(newImageOrSrc);
+      return cachedImgObj && cachedImgObj.image;
+    } else {
+      return newImageOrSrc;
+    }
+  }
+  function createOrUpdateImage(newImageOrSrc, image, hostEl, onload, cbPayload) {
+    if (!newImageOrSrc) {
+      return image;
+    } else if (typeof newImageOrSrc === "string") {
+      if (image && image.__zrImageSrc === newImageOrSrc || !hostEl) {
+        return image;
+      }
+      const cachedImgObj = globalImageCache.get(newImageOrSrc);
+      const pendingWrap = { hostEl, cb: onload, cbPayload };
+      if (cachedImgObj) {
+        image = cachedImgObj.image;
+        !isImageReady(image) && cachedImgObj.pending.push(pendingWrap);
+      } else {
+        image = platformApi.loadImage(
+          newImageOrSrc,
+          imageOnLoad,
+          imageOnLoad
+        );
+        image.__zrImageSrc = newImageOrSrc;
+        globalImageCache.put(
+          newImageOrSrc,
+          image.__cachedImgObj = {
+            image,
+            pending: [pendingWrap]
+          }
+        );
+      }
+      return image;
+    } else {
+      return newImageOrSrc;
+    }
+  }
+  function imageOnLoad() {
+    const cachedImgObj = this.__cachedImgObj;
+    this.onload = this.onerror = this.__cachedImgObj = null;
+    for (let i = 0; i < cachedImgObj.pending.length; i++) {
+      const pendingWrap = cachedImgObj.pending[i];
+      const cb = pendingWrap.cb;
+      cb && cb(this, pendingWrap.cbPayload);
+      pendingWrap.hostEl.dirty();
+    }
+    cachedImgObj.pending.length = 0;
+  }
+  function isImageReady(image) {
+    return image && image.width && image.height;
+  }
+
+  // ../zrender/src/graphic/helper/parseText.ts
+  var STYLE_REG = /\{([a-zA-Z0-9_]+)\|([^}]*)\}/g;
+  function truncateText(text, containerWidth, font, ellipsis, options) {
+    const out2 = {};
+    truncateText2(out2, text, containerWidth, font, ellipsis, options);
+    return out2.text;
+  }
+  function truncateText2(out2, text, containerWidth, font, ellipsis, options) {
+    if (!containerWidth) {
+      out2.text = "";
+      out2.isTruncated = false;
+      return;
+    }
+    const textLines = (text + "").split("\n");
+    options = prepareTruncateOptions(containerWidth, font, ellipsis, options);
+    let isTruncated = false;
+    const truncateOut = {};
+    for (let i = 0, len2 = textLines.length; i < len2; i++) {
+      truncateSingleLine(truncateOut, textLines[i], options);
+      textLines[i] = truncateOut.textLine;
+      isTruncated = isTruncated || truncateOut.isTruncated;
+    }
+    out2.text = textLines.join("\n");
+    out2.isTruncated = isTruncated;
+  }
+  function prepareTruncateOptions(containerWidth, font, ellipsis, options) {
+    options = options || {};
+    let preparedOpts = extend({}, options);
+    ellipsis = retrieve2(ellipsis, "...");
+    preparedOpts.maxIterations = retrieve2(options.maxIterations, 2);
+    const minChar = preparedOpts.minChar = retrieve2(options.minChar, 0);
+    const fontMeasureInfo = preparedOpts.fontMeasureInfo = ensureFontMeasureInfo(font);
+    const ascCharWidth = fontMeasureInfo.asciiCharWidth;
+    preparedOpts.placeholder = retrieve2(options.placeholder, "");
+    let contentWidth = containerWidth = Math.max(0, containerWidth - 1);
+    for (let i = 0; i < minChar && contentWidth >= ascCharWidth; i++) {
+      contentWidth -= ascCharWidth;
+    }
+    let ellipsisWidth = measureWidth(fontMeasureInfo, ellipsis);
+    if (ellipsisWidth > contentWidth) {
+      ellipsis = "";
+      ellipsisWidth = 0;
+    }
+    contentWidth = containerWidth - ellipsisWidth;
+    preparedOpts.ellipsis = ellipsis;
+    preparedOpts.ellipsisWidth = ellipsisWidth;
+    preparedOpts.contentWidth = contentWidth;
+    preparedOpts.containerWidth = containerWidth;
+    return preparedOpts;
+  }
+  function truncateSingleLine(out2, textLine, options) {
+    const containerWidth = options.containerWidth;
+    const contentWidth = options.contentWidth;
+    const fontMeasureInfo = options.fontMeasureInfo;
+    if (!containerWidth) {
+      out2.textLine = "";
+      out2.isTruncated = false;
+      return;
+    }
+    let lineWidth = measureWidth(fontMeasureInfo, textLine);
+    if (lineWidth <= containerWidth) {
+      out2.textLine = textLine;
+      out2.isTruncated = false;
+      return;
+    }
+    for (let j = 0; ; j++) {
+      if (lineWidth <= contentWidth || j >= options.maxIterations) {
+        textLine += options.ellipsis;
+        break;
+      }
+      const subLength = j === 0 ? estimateLength(textLine, contentWidth, fontMeasureInfo) : lineWidth > 0 ? Math.floor(textLine.length * contentWidth / lineWidth) : 0;
+      textLine = textLine.substr(0, subLength);
+      lineWidth = measureWidth(fontMeasureInfo, textLine);
+    }
+    if (textLine === "") {
+      textLine = options.placeholder;
+    }
+    out2.textLine = textLine;
+    out2.isTruncated = true;
+  }
+  function estimateLength(text, contentWidth, fontMeasureInfo) {
+    let width = 0;
+    let i = 0;
+    for (let len2 = text.length; i < len2 && width < contentWidth; i++) {
+      width += measureCharWidth(fontMeasureInfo, text.charCodeAt(i));
+    }
+    return i;
+  }
+  function parsePlainText(rawText, style, defaultOuterWidth, defaultOuterHeight) {
+    const text = formatText(rawText);
+    const overflow = style.overflow;
+    const padding = style.padding;
+    const paddingH = padding ? padding[1] + padding[3] : 0;
+    const paddingV = padding ? padding[0] + padding[2] : 0;
+    const font = style.font;
+    const truncate = overflow === "truncate";
+    const calculatedLineHeight = getLineHeight(font);
+    const lineHeight = retrieve2(style.lineHeight, calculatedLineHeight);
+    const truncateLineOverflow = style.lineOverflow === "truncate";
+    let isTruncated = false;
+    let width = style.width;
+    if (width == null && defaultOuterWidth != null) {
+      width = defaultOuterWidth - paddingH;
+    }
+    let height = style.height;
+    if (height == null && defaultOuterHeight != null) {
+      height = defaultOuterHeight - paddingV;
+    }
+    let lines;
+    if (width != null && (overflow === "break" || overflow === "breakAll")) {
+      lines = text ? wrapText(text, style.font, width, overflow === "breakAll", 0).lines : [];
+    } else {
+      lines = text ? text.split("\n") : [];
+    }
+    let contentHeight = lines.length * lineHeight;
+    if (height == null) {
+      height = contentHeight;
+    }
+    if (contentHeight > height && truncateLineOverflow) {
+      const lineCount = Math.floor(height / lineHeight);
+      isTruncated = isTruncated || lines.length > lineCount;
+      lines = lines.slice(0, lineCount);
+      contentHeight = lines.length * lineHeight;
+    }
+    if (text && truncate && width != null) {
+      const options = prepareTruncateOptions(width, font, style.ellipsis, {
+        minChar: style.truncateMinChar,
+        placeholder: style.placeholder
+      });
+      const singleOut = {};
+      for (let i = 0; i < lines.length; i++) {
+        truncateSingleLine(singleOut, lines[i], options);
+        lines[i] = singleOut.textLine;
+        isTruncated = isTruncated || singleOut.isTruncated;
+      }
+    }
+    let outerHeight = height;
+    let contentWidth = 0;
+    const fontMeasureInfo = ensureFontMeasureInfo(font);
+    for (let i = 0; i < lines.length; i++) {
+      contentWidth = Math.max(measureWidth(fontMeasureInfo, lines[i]), contentWidth);
+    }
+    if (width == null) {
+      width = contentWidth;
+    }
+    let outerWidth = width;
+    outerHeight += paddingV;
+    outerWidth += paddingH;
+    return {
+      lines,
+      height,
+      outerWidth,
+      outerHeight,
+      lineHeight,
+      calculatedLineHeight,
+      contentWidth,
+      contentHeight,
+      width,
+      isTruncated
+    };
+  }
+  var RichTextToken = class {
+  };
+  var RichTextLine = class {
+    constructor(tokens2) {
+      this.tokens = [];
+      if (tokens2) {
+        this.tokens = tokens2;
+      }
+    }
+  };
+  var RichTextContentBlock = class {
+    constructor() {
+      // i.e. `retrieve2(outermostStyle.width, contentWidth)`.
+      // exclude outermost style.padding.
+      this.width = 0;
+      this.height = 0;
+      // Calculated text width/height based on content (including tokenStyle.padding).
+      this.contentWidth = 0;
+      this.contentHeight = 0;
+      // i.e., contentBlock.width/height + outermostStyle.padding
+      // `borderWidth` is not included here, because historically Path is placed regardless of `lineWidth`,
+      // and `outerWidth`/`outerHeight` is used to calculate placement.
+      this.outerWidth = 0;
+      this.outerHeight = 0;
+      this.lines = [];
+      // Be `true` if and only if the result text is modified due to overflow, due to
+      // settings on either `overflow` or `lineOverflow`
+      this.isTruncated = false;
+    }
+  };
+  function parseRichText(rawText, style, defaultOuterWidth, defaultOuterHeight, topTextAlign) {
+    const contentBlock = new RichTextContentBlock();
+    const text = formatText(rawText);
+    if (!text) {
+      return contentBlock;
+    }
+    const stlPadding = style.padding;
+    const stlPaddingH = stlPadding ? stlPadding[1] + stlPadding[3] : 0;
+    const stlPaddingV = stlPadding ? stlPadding[0] + stlPadding[2] : 0;
+    let topWidth = style.width;
+    if (topWidth == null && defaultOuterWidth != null) {
+      topWidth = defaultOuterWidth - stlPaddingH;
+    }
+    let topHeight = style.height;
+    if (topHeight == null && defaultOuterHeight != null) {
+      topHeight = defaultOuterHeight - stlPaddingV;
+    }
+    const overflow = style.overflow;
+    let wrapInfo = (overflow === "break" || overflow === "breakAll") && topWidth != null ? { width: topWidth, accumWidth: 0, breakAll: overflow === "breakAll" } : null;
+    let lastIndex = STYLE_REG.lastIndex = 0;
+    let result;
+    while ((result = STYLE_REG.exec(text)) != null) {
+      const matchedIndex = result.index;
+      if (matchedIndex > lastIndex) {
+        pushTokens(contentBlock, text.substring(lastIndex, matchedIndex), style, wrapInfo);
+      }
+      pushTokens(contentBlock, result[2], style, wrapInfo, result[1]);
+      lastIndex = STYLE_REG.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      pushTokens(contentBlock, text.substring(lastIndex, text.length), style, wrapInfo);
+    }
+    let pendingList = [];
+    let calculatedHeight = 0;
+    let calculatedWidth = 0;
+    const truncate = overflow === "truncate";
+    const truncateLine = style.lineOverflow === "truncate";
+    const tmpTruncateOut = {};
+    function finishLine(line, lineWidth, lineHeight) {
+      line.width = lineWidth;
+      line.lineHeight = lineHeight;
+      calculatedHeight += lineHeight;
+      calculatedWidth = Math.max(calculatedWidth, lineWidth);
+    }
+    outer: for (let i = 0; i < contentBlock.lines.length; i++) {
+      const line = contentBlock.lines[i];
+      let lineHeight = 0;
+      let lineWidth = 0;
+      for (let j = 0; j < line.tokens.length; j++) {
+        const token = line.tokens[j];
+        const tokenStyle = retrieveRichStyleOption(style.rich, token.styleName);
+        const textPadding = token.textPadding = tokenStyle.padding;
+        const paddingH = textPadding ? textPadding[1] + textPadding[3] : 0;
+        const font = token.font = tokenStyle.font || style.font;
+        token.contentHeight = getLineHeight(font);
+        let tokenHeight = retrieve2(
+          // textHeight should not be inherited, consider it can be specified
+          // as box height of the block.
+          tokenStyle.height,
+          token.contentHeight
+        );
+        token.innerHeight = tokenHeight;
+        textPadding && (tokenHeight += textPadding[0] + textPadding[2]);
+        token.height = tokenHeight;
+        token.lineHeight = retrieve3(
+          tokenStyle.lineHeight,
+          style.lineHeight,
+          tokenHeight
+        );
+        token.align = tokenStyle && tokenStyle.align || topTextAlign;
+        token.verticalAlign = tokenStyle && tokenStyle.verticalAlign || "middle";
+        if (truncateLine && topHeight != null && calculatedHeight + token.lineHeight > topHeight) {
+          const originalLength = contentBlock.lines.length;
+          if (j > 0) {
+            line.tokens = line.tokens.slice(0, j);
+            finishLine(line, lineWidth, lineHeight);
+            contentBlock.lines = contentBlock.lines.slice(0, i + 1);
+          } else {
+            contentBlock.lines = contentBlock.lines.slice(0, i);
+          }
+          contentBlock.isTruncated = contentBlock.isTruncated || contentBlock.lines.length < originalLength;
+          break outer;
+        }
+        let styleTokenWidth = tokenStyle.width;
+        let tokenWidthNotSpecified = styleTokenWidth == null || styleTokenWidth === "auto";
+        if (typeof styleTokenWidth === "string" && styleTokenWidth.charAt(styleTokenWidth.length - 1) === "%") {
+          token.percentWidth = styleTokenWidth;
+          pendingList.push(token);
+          token.contentWidth = measureWidth(ensureFontMeasureInfo(font), token.text);
+        } else {
+          if (tokenWidthNotSpecified) {
+            const textBackgroundColor = tokenStyle.backgroundColor;
+            let bgImg = textBackgroundColor && textBackgroundColor.image;
+            if (bgImg) {
+              bgImg = findExistImage(bgImg);
+              if (isImageReady(bgImg)) {
+                token.width = Math.max(token.width, bgImg.width * tokenHeight / bgImg.height);
+              }
+            }
+          }
+          const remainTruncWidth = truncate && topWidth != null ? topWidth - lineWidth : null;
+          if (remainTruncWidth != null && remainTruncWidth < token.width) {
+            if (!tokenWidthNotSpecified || remainTruncWidth < paddingH) {
+              token.text = "";
+              token.width = token.contentWidth = 0;
+            } else {
+              truncateText2(
+                tmpTruncateOut,
+                token.text,
+                remainTruncWidth - paddingH,
+                font,
+                style.ellipsis,
+                { minChar: style.truncateMinChar }
+              );
+              token.text = tmpTruncateOut.text;
+              contentBlock.isTruncated = contentBlock.isTruncated || tmpTruncateOut.isTruncated;
+              token.width = token.contentWidth = measureWidth(ensureFontMeasureInfo(font), token.text);
+            }
+          } else {
+            token.contentWidth = measureWidth(ensureFontMeasureInfo(font), token.text);
+          }
+        }
+        token.width += paddingH;
+        lineWidth += token.width;
+        tokenStyle && (lineHeight = Math.max(lineHeight, token.lineHeight));
+      }
+      finishLine(line, lineWidth, lineHeight);
+    }
+    contentBlock.outerWidth = contentBlock.width = retrieve2(topWidth, calculatedWidth);
+    contentBlock.outerHeight = contentBlock.height = retrieve2(topHeight, calculatedHeight);
+    contentBlock.contentHeight = calculatedHeight;
+    contentBlock.contentWidth = calculatedWidth;
+    contentBlock.outerWidth += stlPaddingH;
+    contentBlock.outerHeight += stlPaddingV;
+    for (let i = 0; i < pendingList.length; i++) {
+      const token = pendingList[i];
+      const percentWidth = token.percentWidth;
+      token.width = parseInt(percentWidth, 10) / 100 * contentBlock.width;
+    }
+    return contentBlock;
+  }
+  function pushTokens(block, str, style, wrapInfo, styleName) {
+    const isEmptyStr = str === "";
+    const tokenStyle = retrieveRichStyleOption(style.rich, styleName);
+    const lines = block.lines;
+    const font = tokenStyle.font || style.font;
+    let newLine = false;
+    let strLines;
+    let linesWidths;
+    if (wrapInfo) {
+      const tokenPadding = tokenStyle.padding;
+      let tokenPaddingH = tokenPadding ? tokenPadding[1] + tokenPadding[3] : 0;
+      if (tokenStyle.width != null && tokenStyle.width !== "auto") {
+        const outerWidth = parsePercent(tokenStyle.width, wrapInfo.width) + tokenPaddingH;
+        if (lines.length > 0) {
+          if (outerWidth + wrapInfo.accumWidth > wrapInfo.width) {
+            strLines = str.split("\n");
+            newLine = true;
+          }
+        }
+        wrapInfo.accumWidth = outerWidth;
+      } else {
+        const res = wrapText(str, font, wrapInfo.width, wrapInfo.breakAll, wrapInfo.accumWidth);
+        wrapInfo.accumWidth = res.accumWidth + tokenPaddingH;
+        linesWidths = res.linesWidths;
+        strLines = res.lines;
+      }
+    }
+    if (!strLines) {
+      strLines = str.split("\n");
+    }
+    const fontMeasureInfo = ensureFontMeasureInfo(font);
+    for (let i = 0; i < strLines.length; i++) {
+      const text = strLines[i];
+      const token = new RichTextToken();
+      token.styleName = styleName;
+      token.text = text;
+      token.isLineHolder = !text && !isEmptyStr;
+      if (typeof tokenStyle.width === "number") {
+        token.width = tokenStyle.width;
+      } else {
+        token.width = linesWidths ? linesWidths[i] : measureWidth(fontMeasureInfo, text);
+      }
+      if (!i && !newLine) {
+        const tokens2 = (lines[lines.length - 1] || (lines[0] = new RichTextLine())).tokens;
+        const tokensLen = tokens2.length;
+        tokensLen === 1 && tokens2[0].isLineHolder ? tokens2[0] = token : (text || !tokensLen || isEmptyStr) && tokens2.push(token);
+      } else {
+        lines.push(new RichTextLine([token]));
+      }
+    }
+  }
+  function isAlphabeticLetter(ch) {
+    let code = ch.charCodeAt(0);
+    return code >= 32 && code <= 591 || code >= 880 && code <= 4351 || code >= 4608 && code <= 5119 || code >= 7680 && code <= 8303;
+  }
+  var breakCharMap = reduce(",&?/;] ".split(""), function(obj, ch) {
+    obj[ch] = true;
+    return obj;
+  }, createObject());
+  function isWordBreakChar(ch) {
+    if (isAlphabeticLetter(ch)) {
+      if (breakCharMap[ch]) {
+        return true;
+      }
+      return false;
+    }
+    return true;
+  }
+  function wrapText(text, font, lineWidth, isBreakAll, lastAccumWidth) {
+    let lines = [];
+    let linesWidths = [];
+    let line = "";
+    let currentWord = "";
+    let currentWordWidth = 0;
+    let accumWidth = 0;
+    const fontMeasureInfo = ensureFontMeasureInfo(font);
+    for (let i = 0; i < text.length; i++) {
+      const ch = text.charAt(i);
+      if (ch === "\n") {
+        if (currentWord) {
+          line += currentWord;
+          accumWidth += currentWordWidth;
+        }
+        lines.push(line);
+        linesWidths.push(accumWidth);
+        line = "";
+        currentWord = "";
+        currentWordWidth = 0;
+        accumWidth = 0;
+        continue;
+      }
+      const chWidth = measureCharWidth(fontMeasureInfo, ch.charCodeAt(0));
+      const inWord = isBreakAll ? false : !isWordBreakChar(ch);
+      if (!lines.length ? lastAccumWidth + accumWidth + chWidth > lineWidth : accumWidth + chWidth > lineWidth) {
+        if (!accumWidth) {
+          if (inWord) {
+            lines.push(currentWord);
+            linesWidths.push(currentWordWidth);
+            currentWord = ch;
+            currentWordWidth = chWidth;
+          } else {
+            lines.push(ch);
+            linesWidths.push(chWidth);
+          }
+        } else if (line || currentWord) {
+          if (inWord) {
+            if (!line) {
+              line = currentWord;
+              currentWord = "";
+              currentWordWidth = 0;
+              accumWidth = currentWordWidth;
+            }
+            lines.push(line);
+            linesWidths.push(accumWidth - currentWordWidth);
+            currentWord += ch;
+            currentWordWidth += chWidth;
+            line = "";
+            accumWidth = currentWordWidth;
+          } else {
+            if (currentWord) {
+              line += currentWord;
+              currentWord = "";
+              currentWordWidth = 0;
+            }
+            lines.push(line);
+            linesWidths.push(accumWidth);
+            line = ch;
+            accumWidth = chWidth;
+          }
+        }
+        continue;
+      }
+      accumWidth += chWidth;
+      if (inWord) {
+        currentWord += ch;
+        currentWordWidth += chWidth;
+      } else {
+        if (currentWord) {
+          line += currentWord;
+          currentWord = "";
+          currentWordWidth = 0;
+        }
+        line += ch;
+      }
+    }
+    if (currentWord) {
+      line += currentWord;
+    }
+    if (line) {
+      lines.push(line);
+      linesWidths.push(accumWidth);
+    }
+    if (lines.length === 1) {
+      accumWidth += lastAccumWidth;
+    }
+    return {
+      // Accum width of last line
+      accumWidth,
+      lines,
+      linesWidths
+    };
+  }
+  function calcInnerTextOverflowArea(out2, overflowRect, baseX, baseY, textAlign, textVerticalAlign) {
+    out2.baseX = baseX;
+    out2.baseY = baseY;
+    out2.outerWidth = out2.outerHeight = null;
+    if (!overflowRect) {
+      return;
+    }
+    const textWidth = overflowRect.width * 2;
+    const textHeight = overflowRect.height * 2;
+    BoundingRect_default.set(
+      tmpCITCTextRect,
+      adjustTextX(baseX, textWidth, textAlign),
+      adjustTextY2(baseY, textHeight, textVerticalAlign),
+      textWidth,
+      textHeight
+    );
+    BoundingRect_default.intersect(overflowRect, tmpCITCTextRect, null, tmpCITCIntersectRectOpt);
+    const outIntersectRect = tmpCITCIntersectRectOpt.outIntersectRect;
+    out2.outerWidth = outIntersectRect.width;
+    out2.outerHeight = outIntersectRect.height;
+    out2.baseX = adjustTextX(outIntersectRect.x, outIntersectRect.width, textAlign, true);
+    out2.baseY = adjustTextY2(outIntersectRect.y, outIntersectRect.height, textVerticalAlign, true);
+  }
+  var tmpCITCTextRect = new BoundingRect_default(0, 0, 0, 0);
+  var tmpCITCIntersectRectOpt = { outIntersectRect: {}, clamp: true };
+  function formatText(text) {
+    return text != null ? text += "" : text = "";
+  }
+  function tSpanCreateBoundingRect(style) {
+    const text = formatText(style.text);
+    const font = style.font;
+    const contentWidth = measureWidth(ensureFontMeasureInfo(font), text);
+    const contentHeight = getLineHeight(font);
+    return tSpanCreateBoundingRect2(
+      style,
+      contentWidth,
+      contentHeight,
+      null
+    );
+  }
+  function tSpanCreateBoundingRect2(style, contentWidth, contentHeight, forceLineWidth) {
+    const rect = new BoundingRect_default(
+      adjustTextX(style.x || 0, contentWidth, style.textAlign),
+      adjustTextY2(style.y || 0, contentHeight, style.textBaseline),
+      /**
+       * Text boundary should be the real text width.
+       * Otherwise, there will be extra space in the
+       * bounding rect calculated.
+       */
+      contentWidth,
+      contentHeight
+    );
+    const lineWidth = forceLineWidth != null ? forceLineWidth : tSpanHasStroke(style) ? style.lineWidth : 0;
+    if (lineWidth > 0) {
+      rect.x -= lineWidth / 2;
+      rect.y -= lineWidth / 2;
+      rect.width += lineWidth;
+      rect.height += lineWidth;
+    }
+    return rect;
+  }
+  function tSpanHasStroke(style) {
+    const stroke = style.stroke;
+    return stroke != null && stroke !== "none" && style.lineWidth > 0;
+  }
+  function retrieveRichStyleOption(rich, styleName) {
+    return styleName && notProtoKey(styleName) && hasOwn(rich, styleName) && rich[styleName] || {};
+  }
+
   // ../zrender/src/graphic/helper/style.ts
   var STYLE_ROOT_PROTO = createObject(null);
   function createStyleProto(props) {
@@ -8615,31 +9235,31 @@ var echarts = (() => {
       }
       this._savePrimaryToNormal(toState, normalState, PRIMARY_STATES_KEYS2);
     }
-    _applyStateObj(stateName, state, normalState, keepCurrentStates, transition, animationCfg) {
-      super._applyStateObj(stateName, state, normalState, keepCurrentStates, transition, animationCfg);
-      const needsRestoreToNormal = !(state && keepCurrentStates);
+    _applyStateObj(stateName, state2, normalState, keepCurrentStates, transition2, animationCfg) {
+      super._applyStateObj(stateName, state2, normalState, keepCurrentStates, transition2, animationCfg);
+      const needsRestoreToNormal = !(state2 && keepCurrentStates);
       const inHoverOnlyStyleChange = this.__inHover === IN_HOVER_LAYER_KIND_ONLY_STYLE_CHANGE;
       let targetStyle;
-      if (state && state.style) {
-        if (transition) {
+      if (state2 && state2.style) {
+        if (transition2) {
           if (keepCurrentStates) {
-            targetStyle = state.style;
+            targetStyle = state2.style;
           } else {
             targetStyle = this._mergeStyle(this.createStyle(), normalState.style);
-            this._mergeStyle(targetStyle, state.style);
+            this._mergeStyle(targetStyle, state2.style);
           }
         } else {
           targetStyle = this._mergeStyle(
             this.createStyle(),
             keepCurrentStates ? this.style : normalState.style
           );
-          this._mergeStyle(targetStyle, state.style);
+          this._mergeStyle(targetStyle, state2.style);
         }
       } else if (needsRestoreToNormal) {
         targetStyle = normalState.style;
       }
       if (targetStyle) {
-        if (transition) {
+        if (transition2) {
           const sourceStyle = this.style;
           this.style = this.createStyle(needsRestoreToNormal ? {} : sourceStyle);
           if (needsRestoreToNormal) {
@@ -8672,8 +9292,8 @@ var echarts = (() => {
         const statesKeys = this.__inHover ? PRIMARY_STATES_KEYS_IN_HOVER_LAYER : PRIMARY_STATES_KEYS2;
         for (let i = 0; i < statesKeys.length; i++) {
           let key = statesKeys[i];
-          if (state && state[key] != null) {
-            this[key] = state[key];
+          if (state2 && state2[key] != null) {
+            this[key] = state2[key];
           } else if (needsRestoreToNormal) {
             if (normalState[key] != null) {
               this[key] = normalState[key];
@@ -8686,10 +9306,10 @@ var echarts = (() => {
       const mergedState = super._mergeStates(states);
       let mergedStyle;
       for (let i = 0; i < states.length; i++) {
-        const state = states[i];
-        if (state.style) {
+        const state2 = states[i];
+        if (state2.style) {
           mergedStyle = mergedStyle || {};
-          this._mergeStyle(mergedStyle, state.style);
+          this._mergeStyle(mergedStyle, state2.style);
         }
       }
       if (mergedStyle) {
@@ -10444,30 +11064,30 @@ var echarts = (() => {
         normalState.shape = extend({}, this.shape);
       }
     }
-    _applyStateObj(stateName, state, normalState, keepCurrentStates, transition, animationCfg) {
-      super._applyStateObj(stateName, state, normalState, keepCurrentStates, transition, animationCfg);
+    _applyStateObj(stateName, state2, normalState, keepCurrentStates, transition2, animationCfg) {
+      super._applyStateObj(stateName, state2, normalState, keepCurrentStates, transition2, animationCfg);
       if (this.__inHover === IN_HOVER_LAYER_KIND_ONLY_STYLE_CHANGE) {
         return;
       }
-      const needsRestoreToNormal = !(state && keepCurrentStates);
+      const needsRestoreToNormal = !(state2 && keepCurrentStates);
       let targetShape;
-      if (state && state.shape) {
-        if (transition) {
+      if (state2 && state2.shape) {
+        if (transition2) {
           if (keepCurrentStates) {
-            targetShape = state.shape;
+            targetShape = state2.shape;
           } else {
             targetShape = extend({}, normalState.shape);
-            extend(targetShape, state.shape);
+            extend(targetShape, state2.shape);
           }
         } else {
           targetShape = extend({}, keepCurrentStates ? this.shape : normalState.shape);
-          extend(targetShape, state.shape);
+          extend(targetShape, state2.shape);
         }
       } else if (needsRestoreToNormal) {
         targetShape = normalState.shape;
       }
       if (targetShape) {
-        if (transition) {
+        if (transition2) {
           this.shape = extend({}, this.shape);
           const targetShapePrimaryProps = {};
           const shapeKeys = keys(targetShape);
@@ -10492,10 +11112,10 @@ var echarts = (() => {
       const mergedState = super._mergeStates(states);
       let mergedShape;
       for (let i = 0; i < states.length; i++) {
-        const state = states[i];
-        if (state.shape) {
+        const state2 = states[i];
+        if (state2.shape) {
           mergedShape = mergedShape || {};
-          this._mergeStyle(mergedShape, state.shape);
+          this._mergeStyle(mergedShape, state2.shape);
         }
       }
       if (mergedShape) {
@@ -10556,626 +11176,6 @@ var echarts = (() => {
     }
   };
   var Path_default = Path;
-
-  // ../zrender/src/graphic/helper/image.ts
-  var globalImageCache = new LRU(50);
-  function findExistImage(newImageOrSrc) {
-    if (typeof newImageOrSrc === "string") {
-      const cachedImgObj = globalImageCache.get(newImageOrSrc);
-      return cachedImgObj && cachedImgObj.image;
-    } else {
-      return newImageOrSrc;
-    }
-  }
-  function createOrUpdateImage(newImageOrSrc, image, hostEl, onload, cbPayload) {
-    if (!newImageOrSrc) {
-      return image;
-    } else if (typeof newImageOrSrc === "string") {
-      if (image && image.__zrImageSrc === newImageOrSrc || !hostEl) {
-        return image;
-      }
-      const cachedImgObj = globalImageCache.get(newImageOrSrc);
-      const pendingWrap = { hostEl, cb: onload, cbPayload };
-      if (cachedImgObj) {
-        image = cachedImgObj.image;
-        !isImageReady(image) && cachedImgObj.pending.push(pendingWrap);
-      } else {
-        image = platformApi.loadImage(
-          newImageOrSrc,
-          imageOnLoad,
-          imageOnLoad
-        );
-        image.__zrImageSrc = newImageOrSrc;
-        globalImageCache.put(
-          newImageOrSrc,
-          image.__cachedImgObj = {
-            image,
-            pending: [pendingWrap]
-          }
-        );
-      }
-      return image;
-    } else {
-      return newImageOrSrc;
-    }
-  }
-  function imageOnLoad() {
-    const cachedImgObj = this.__cachedImgObj;
-    this.onload = this.onerror = this.__cachedImgObj = null;
-    for (let i = 0; i < cachedImgObj.pending.length; i++) {
-      const pendingWrap = cachedImgObj.pending[i];
-      const cb = pendingWrap.cb;
-      cb && cb(this, pendingWrap.cbPayload);
-      pendingWrap.hostEl.dirty();
-    }
-    cachedImgObj.pending.length = 0;
-  }
-  function isImageReady(image) {
-    return image && image.width && image.height;
-  }
-
-  // ../zrender/src/graphic/helper/parseText.ts
-  var STYLE_REG = /\{([a-zA-Z0-9_]+)\|([^}]*)\}/g;
-  function truncateText(text, containerWidth, font, ellipsis, options) {
-    const out2 = {};
-    truncateText2(out2, text, containerWidth, font, ellipsis, options);
-    return out2.text;
-  }
-  function truncateText2(out2, text, containerWidth, font, ellipsis, options) {
-    if (!containerWidth) {
-      out2.text = "";
-      out2.isTruncated = false;
-      return;
-    }
-    const textLines = (text + "").split("\n");
-    options = prepareTruncateOptions(containerWidth, font, ellipsis, options);
-    let isTruncated = false;
-    const truncateOut = {};
-    for (let i = 0, len2 = textLines.length; i < len2; i++) {
-      truncateSingleLine(truncateOut, textLines[i], options);
-      textLines[i] = truncateOut.textLine;
-      isTruncated = isTruncated || truncateOut.isTruncated;
-    }
-    out2.text = textLines.join("\n");
-    out2.isTruncated = isTruncated;
-  }
-  function prepareTruncateOptions(containerWidth, font, ellipsis, options) {
-    options = options || {};
-    let preparedOpts = extend({}, options);
-    ellipsis = retrieve2(ellipsis, "...");
-    preparedOpts.maxIterations = retrieve2(options.maxIterations, 2);
-    const minChar = preparedOpts.minChar = retrieve2(options.minChar, 0);
-    const fontMeasureInfo = preparedOpts.fontMeasureInfo = ensureFontMeasureInfo(font);
-    const ascCharWidth = fontMeasureInfo.asciiCharWidth;
-    preparedOpts.placeholder = retrieve2(options.placeholder, "");
-    let contentWidth = containerWidth = Math.max(0, containerWidth - 1);
-    for (let i = 0; i < minChar && contentWidth >= ascCharWidth; i++) {
-      contentWidth -= ascCharWidth;
-    }
-    let ellipsisWidth = measureWidth(fontMeasureInfo, ellipsis);
-    if (ellipsisWidth > contentWidth) {
-      ellipsis = "";
-      ellipsisWidth = 0;
-    }
-    contentWidth = containerWidth - ellipsisWidth;
-    preparedOpts.ellipsis = ellipsis;
-    preparedOpts.ellipsisWidth = ellipsisWidth;
-    preparedOpts.contentWidth = contentWidth;
-    preparedOpts.containerWidth = containerWidth;
-    return preparedOpts;
-  }
-  function truncateSingleLine(out2, textLine, options) {
-    const containerWidth = options.containerWidth;
-    const contentWidth = options.contentWidth;
-    const fontMeasureInfo = options.fontMeasureInfo;
-    if (!containerWidth) {
-      out2.textLine = "";
-      out2.isTruncated = false;
-      return;
-    }
-    let lineWidth = measureWidth(fontMeasureInfo, textLine);
-    if (lineWidth <= containerWidth) {
-      out2.textLine = textLine;
-      out2.isTruncated = false;
-      return;
-    }
-    for (let j = 0; ; j++) {
-      if (lineWidth <= contentWidth || j >= options.maxIterations) {
-        textLine += options.ellipsis;
-        break;
-      }
-      const subLength = j === 0 ? estimateLength(textLine, contentWidth, fontMeasureInfo) : lineWidth > 0 ? Math.floor(textLine.length * contentWidth / lineWidth) : 0;
-      textLine = textLine.substr(0, subLength);
-      lineWidth = measureWidth(fontMeasureInfo, textLine);
-    }
-    if (textLine === "") {
-      textLine = options.placeholder;
-    }
-    out2.textLine = textLine;
-    out2.isTruncated = true;
-  }
-  function estimateLength(text, contentWidth, fontMeasureInfo) {
-    let width = 0;
-    let i = 0;
-    for (let len2 = text.length; i < len2 && width < contentWidth; i++) {
-      width += measureCharWidth(fontMeasureInfo, text.charCodeAt(i));
-    }
-    return i;
-  }
-  function parsePlainText(rawText, style, defaultOuterWidth, defaultOuterHeight) {
-    const text = formatText(rawText);
-    const overflow = style.overflow;
-    const padding = style.padding;
-    const paddingH = padding ? padding[1] + padding[3] : 0;
-    const paddingV = padding ? padding[0] + padding[2] : 0;
-    const font = style.font;
-    const truncate = overflow === "truncate";
-    const calculatedLineHeight = getLineHeight(font);
-    const lineHeight = retrieve2(style.lineHeight, calculatedLineHeight);
-    const truncateLineOverflow = style.lineOverflow === "truncate";
-    let isTruncated = false;
-    let width = style.width;
-    if (width == null && defaultOuterWidth != null) {
-      width = defaultOuterWidth - paddingH;
-    }
-    let height = style.height;
-    if (height == null && defaultOuterHeight != null) {
-      height = defaultOuterHeight - paddingV;
-    }
-    let lines;
-    if (width != null && (overflow === "break" || overflow === "breakAll")) {
-      lines = text ? wrapText(text, style.font, width, overflow === "breakAll", 0).lines : [];
-    } else {
-      lines = text ? text.split("\n") : [];
-    }
-    let contentHeight = lines.length * lineHeight;
-    if (height == null) {
-      height = contentHeight;
-    }
-    if (contentHeight > height && truncateLineOverflow) {
-      const lineCount = Math.floor(height / lineHeight);
-      isTruncated = isTruncated || lines.length > lineCount;
-      lines = lines.slice(0, lineCount);
-      contentHeight = lines.length * lineHeight;
-    }
-    if (text && truncate && width != null) {
-      const options = prepareTruncateOptions(width, font, style.ellipsis, {
-        minChar: style.truncateMinChar,
-        placeholder: style.placeholder
-      });
-      const singleOut = {};
-      for (let i = 0; i < lines.length; i++) {
-        truncateSingleLine(singleOut, lines[i], options);
-        lines[i] = singleOut.textLine;
-        isTruncated = isTruncated || singleOut.isTruncated;
-      }
-    }
-    let outerHeight = height;
-    let contentWidth = 0;
-    const fontMeasureInfo = ensureFontMeasureInfo(font);
-    for (let i = 0; i < lines.length; i++) {
-      contentWidth = Math.max(measureWidth(fontMeasureInfo, lines[i]), contentWidth);
-    }
-    if (width == null) {
-      width = contentWidth;
-    }
-    let outerWidth = width;
-    outerHeight += paddingV;
-    outerWidth += paddingH;
-    return {
-      lines,
-      height,
-      outerWidth,
-      outerHeight,
-      lineHeight,
-      calculatedLineHeight,
-      contentWidth,
-      contentHeight,
-      width,
-      isTruncated
-    };
-  }
-  var RichTextToken = class {
-  };
-  var RichTextLine = class {
-    constructor(tokens2) {
-      this.tokens = [];
-      if (tokens2) {
-        this.tokens = tokens2;
-      }
-    }
-  };
-  var RichTextContentBlock = class {
-    constructor() {
-      // i.e. `retrieve2(outermostStyle.width, contentWidth)`.
-      // exclude outermost style.padding.
-      this.width = 0;
-      this.height = 0;
-      // Calculated text width/height based on content (including tokenStyle.padding).
-      this.contentWidth = 0;
-      this.contentHeight = 0;
-      // i.e., contentBlock.width/height + outermostStyle.padding
-      // `borderWidth` is not included here, because historically Path is placed regardless of `lineWidth`,
-      // and `outerWidth`/`outerHeight` is used to calculate placement.
-      this.outerWidth = 0;
-      this.outerHeight = 0;
-      this.lines = [];
-      // Be `true` if and only if the result text is modified due to overflow, due to
-      // settings on either `overflow` or `lineOverflow`
-      this.isTruncated = false;
-    }
-  };
-  function parseRichText(rawText, style, defaultOuterWidth, defaultOuterHeight, topTextAlign) {
-    const contentBlock = new RichTextContentBlock();
-    const text = formatText(rawText);
-    if (!text) {
-      return contentBlock;
-    }
-    const stlPadding = style.padding;
-    const stlPaddingH = stlPadding ? stlPadding[1] + stlPadding[3] : 0;
-    const stlPaddingV = stlPadding ? stlPadding[0] + stlPadding[2] : 0;
-    let topWidth = style.width;
-    if (topWidth == null && defaultOuterWidth != null) {
-      topWidth = defaultOuterWidth - stlPaddingH;
-    }
-    let topHeight = style.height;
-    if (topHeight == null && defaultOuterHeight != null) {
-      topHeight = defaultOuterHeight - stlPaddingV;
-    }
-    const overflow = style.overflow;
-    let wrapInfo = (overflow === "break" || overflow === "breakAll") && topWidth != null ? { width: topWidth, accumWidth: 0, breakAll: overflow === "breakAll" } : null;
-    let lastIndex = STYLE_REG.lastIndex = 0;
-    let result;
-    while ((result = STYLE_REG.exec(text)) != null) {
-      const matchedIndex = result.index;
-      if (matchedIndex > lastIndex) {
-        pushTokens(contentBlock, text.substring(lastIndex, matchedIndex), style, wrapInfo);
-      }
-      pushTokens(contentBlock, result[2], style, wrapInfo, result[1]);
-      lastIndex = STYLE_REG.lastIndex;
-    }
-    if (lastIndex < text.length) {
-      pushTokens(contentBlock, text.substring(lastIndex, text.length), style, wrapInfo);
-    }
-    let pendingList = [];
-    let calculatedHeight = 0;
-    let calculatedWidth = 0;
-    const truncate = overflow === "truncate";
-    const truncateLine = style.lineOverflow === "truncate";
-    const tmpTruncateOut = {};
-    function finishLine(line, lineWidth, lineHeight) {
-      line.width = lineWidth;
-      line.lineHeight = lineHeight;
-      calculatedHeight += lineHeight;
-      calculatedWidth = Math.max(calculatedWidth, lineWidth);
-    }
-    outer: for (let i = 0; i < contentBlock.lines.length; i++) {
-      const line = contentBlock.lines[i];
-      let lineHeight = 0;
-      let lineWidth = 0;
-      for (let j = 0; j < line.tokens.length; j++) {
-        const token = line.tokens[j];
-        const tokenStyle = retrieveRichStyleOption(style.rich, token.styleName);
-        const textPadding = token.textPadding = tokenStyle.padding;
-        const paddingH = textPadding ? textPadding[1] + textPadding[3] : 0;
-        const font = token.font = tokenStyle.font || style.font;
-        token.contentHeight = getLineHeight(font);
-        let tokenHeight = retrieve2(
-          // textHeight should not be inherited, consider it can be specified
-          // as box height of the block.
-          tokenStyle.height,
-          token.contentHeight
-        );
-        token.innerHeight = tokenHeight;
-        textPadding && (tokenHeight += textPadding[0] + textPadding[2]);
-        token.height = tokenHeight;
-        token.lineHeight = retrieve3(
-          tokenStyle.lineHeight,
-          style.lineHeight,
-          tokenHeight
-        );
-        token.align = tokenStyle && tokenStyle.align || topTextAlign;
-        token.verticalAlign = tokenStyle && tokenStyle.verticalAlign || "middle";
-        if (truncateLine && topHeight != null && calculatedHeight + token.lineHeight > topHeight) {
-          const originalLength = contentBlock.lines.length;
-          if (j > 0) {
-            line.tokens = line.tokens.slice(0, j);
-            finishLine(line, lineWidth, lineHeight);
-            contentBlock.lines = contentBlock.lines.slice(0, i + 1);
-          } else {
-            contentBlock.lines = contentBlock.lines.slice(0, i);
-          }
-          contentBlock.isTruncated = contentBlock.isTruncated || contentBlock.lines.length < originalLength;
-          break outer;
-        }
-        let styleTokenWidth = tokenStyle.width;
-        let tokenWidthNotSpecified = styleTokenWidth == null || styleTokenWidth === "auto";
-        if (typeof styleTokenWidth === "string" && styleTokenWidth.charAt(styleTokenWidth.length - 1) === "%") {
-          token.percentWidth = styleTokenWidth;
-          pendingList.push(token);
-          token.contentWidth = measureWidth(ensureFontMeasureInfo(font), token.text);
-        } else {
-          if (tokenWidthNotSpecified) {
-            const textBackgroundColor = tokenStyle.backgroundColor;
-            let bgImg = textBackgroundColor && textBackgroundColor.image;
-            if (bgImg) {
-              bgImg = findExistImage(bgImg);
-              if (isImageReady(bgImg)) {
-                token.width = Math.max(token.width, bgImg.width * tokenHeight / bgImg.height);
-              }
-            }
-          }
-          const remainTruncWidth = truncate && topWidth != null ? topWidth - lineWidth : null;
-          if (remainTruncWidth != null && remainTruncWidth < token.width) {
-            if (!tokenWidthNotSpecified || remainTruncWidth < paddingH) {
-              token.text = "";
-              token.width = token.contentWidth = 0;
-            } else {
-              truncateText2(
-                tmpTruncateOut,
-                token.text,
-                remainTruncWidth - paddingH,
-                font,
-                style.ellipsis,
-                { minChar: style.truncateMinChar }
-              );
-              token.text = tmpTruncateOut.text;
-              contentBlock.isTruncated = contentBlock.isTruncated || tmpTruncateOut.isTruncated;
-              token.width = token.contentWidth = measureWidth(ensureFontMeasureInfo(font), token.text);
-            }
-          } else {
-            token.contentWidth = measureWidth(ensureFontMeasureInfo(font), token.text);
-          }
-        }
-        token.width += paddingH;
-        lineWidth += token.width;
-        tokenStyle && (lineHeight = Math.max(lineHeight, token.lineHeight));
-      }
-      finishLine(line, lineWidth, lineHeight);
-    }
-    contentBlock.outerWidth = contentBlock.width = retrieve2(topWidth, calculatedWidth);
-    contentBlock.outerHeight = contentBlock.height = retrieve2(topHeight, calculatedHeight);
-    contentBlock.contentHeight = calculatedHeight;
-    contentBlock.contentWidth = calculatedWidth;
-    contentBlock.outerWidth += stlPaddingH;
-    contentBlock.outerHeight += stlPaddingV;
-    for (let i = 0; i < pendingList.length; i++) {
-      const token = pendingList[i];
-      const percentWidth = token.percentWidth;
-      token.width = parseInt(percentWidth, 10) / 100 * contentBlock.width;
-    }
-    return contentBlock;
-  }
-  function pushTokens(block, str, style, wrapInfo, styleName) {
-    const isEmptyStr = str === "";
-    const tokenStyle = retrieveRichStyleOption(style.rich, styleName);
-    const lines = block.lines;
-    const font = tokenStyle.font || style.font;
-    let newLine = false;
-    let strLines;
-    let linesWidths;
-    if (wrapInfo) {
-      const tokenPadding = tokenStyle.padding;
-      let tokenPaddingH = tokenPadding ? tokenPadding[1] + tokenPadding[3] : 0;
-      if (tokenStyle.width != null && tokenStyle.width !== "auto") {
-        const outerWidth = parsePercent(tokenStyle.width, wrapInfo.width) + tokenPaddingH;
-        if (lines.length > 0) {
-          if (outerWidth + wrapInfo.accumWidth > wrapInfo.width) {
-            strLines = str.split("\n");
-            newLine = true;
-          }
-        }
-        wrapInfo.accumWidth = outerWidth;
-      } else {
-        const res = wrapText(str, font, wrapInfo.width, wrapInfo.breakAll, wrapInfo.accumWidth);
-        wrapInfo.accumWidth = res.accumWidth + tokenPaddingH;
-        linesWidths = res.linesWidths;
-        strLines = res.lines;
-      }
-    }
-    if (!strLines) {
-      strLines = str.split("\n");
-    }
-    const fontMeasureInfo = ensureFontMeasureInfo(font);
-    for (let i = 0; i < strLines.length; i++) {
-      const text = strLines[i];
-      const token = new RichTextToken();
-      token.styleName = styleName;
-      token.text = text;
-      token.isLineHolder = !text && !isEmptyStr;
-      if (typeof tokenStyle.width === "number") {
-        token.width = tokenStyle.width;
-      } else {
-        token.width = linesWidths ? linesWidths[i] : measureWidth(fontMeasureInfo, text);
-      }
-      if (!i && !newLine) {
-        const tokens2 = (lines[lines.length - 1] || (lines[0] = new RichTextLine())).tokens;
-        const tokensLen = tokens2.length;
-        tokensLen === 1 && tokens2[0].isLineHolder ? tokens2[0] = token : (text || !tokensLen || isEmptyStr) && tokens2.push(token);
-      } else {
-        lines.push(new RichTextLine([token]));
-      }
-    }
-  }
-  function isAlphabeticLetter(ch) {
-    let code = ch.charCodeAt(0);
-    return code >= 32 && code <= 591 || code >= 880 && code <= 4351 || code >= 4608 && code <= 5119 || code >= 7680 && code <= 8303;
-  }
-  var breakCharMap = reduce(",&?/;] ".split(""), function(obj, ch) {
-    obj[ch] = true;
-    return obj;
-  }, createObject());
-  function isWordBreakChar(ch) {
-    if (isAlphabeticLetter(ch)) {
-      if (breakCharMap[ch]) {
-        return true;
-      }
-      return false;
-    }
-    return true;
-  }
-  function wrapText(text, font, lineWidth, isBreakAll, lastAccumWidth) {
-    let lines = [];
-    let linesWidths = [];
-    let line = "";
-    let currentWord = "";
-    let currentWordWidth = 0;
-    let accumWidth = 0;
-    const fontMeasureInfo = ensureFontMeasureInfo(font);
-    for (let i = 0; i < text.length; i++) {
-      const ch = text.charAt(i);
-      if (ch === "\n") {
-        if (currentWord) {
-          line += currentWord;
-          accumWidth += currentWordWidth;
-        }
-        lines.push(line);
-        linesWidths.push(accumWidth);
-        line = "";
-        currentWord = "";
-        currentWordWidth = 0;
-        accumWidth = 0;
-        continue;
-      }
-      const chWidth = measureCharWidth(fontMeasureInfo, ch.charCodeAt(0));
-      const inWord = isBreakAll ? false : !isWordBreakChar(ch);
-      if (!lines.length ? lastAccumWidth + accumWidth + chWidth > lineWidth : accumWidth + chWidth > lineWidth) {
-        if (!accumWidth) {
-          if (inWord) {
-            lines.push(currentWord);
-            linesWidths.push(currentWordWidth);
-            currentWord = ch;
-            currentWordWidth = chWidth;
-          } else {
-            lines.push(ch);
-            linesWidths.push(chWidth);
-          }
-        } else if (line || currentWord) {
-          if (inWord) {
-            if (!line) {
-              line = currentWord;
-              currentWord = "";
-              currentWordWidth = 0;
-              accumWidth = currentWordWidth;
-            }
-            lines.push(line);
-            linesWidths.push(accumWidth - currentWordWidth);
-            currentWord += ch;
-            currentWordWidth += chWidth;
-            line = "";
-            accumWidth = currentWordWidth;
-          } else {
-            if (currentWord) {
-              line += currentWord;
-              currentWord = "";
-              currentWordWidth = 0;
-            }
-            lines.push(line);
-            linesWidths.push(accumWidth);
-            line = ch;
-            accumWidth = chWidth;
-          }
-        }
-        continue;
-      }
-      accumWidth += chWidth;
-      if (inWord) {
-        currentWord += ch;
-        currentWordWidth += chWidth;
-      } else {
-        if (currentWord) {
-          line += currentWord;
-          currentWord = "";
-          currentWordWidth = 0;
-        }
-        line += ch;
-      }
-    }
-    if (currentWord) {
-      line += currentWord;
-    }
-    if (line) {
-      lines.push(line);
-      linesWidths.push(accumWidth);
-    }
-    if (lines.length === 1) {
-      accumWidth += lastAccumWidth;
-    }
-    return {
-      // Accum width of last line
-      accumWidth,
-      lines,
-      linesWidths
-    };
-  }
-  function calcInnerTextOverflowArea(out2, overflowRect, baseX, baseY, textAlign, textVerticalAlign) {
-    out2.baseX = baseX;
-    out2.baseY = baseY;
-    out2.outerWidth = out2.outerHeight = null;
-    if (!overflowRect) {
-      return;
-    }
-    const textWidth = overflowRect.width * 2;
-    const textHeight = overflowRect.height * 2;
-    BoundingRect_default.set(
-      tmpCITCTextRect,
-      adjustTextX(baseX, textWidth, textAlign),
-      adjustTextY2(baseY, textHeight, textVerticalAlign),
-      textWidth,
-      textHeight
-    );
-    BoundingRect_default.intersect(overflowRect, tmpCITCTextRect, null, tmpCITCIntersectRectOpt);
-    const outIntersectRect = tmpCITCIntersectRectOpt.outIntersectRect;
-    out2.outerWidth = outIntersectRect.width;
-    out2.outerHeight = outIntersectRect.height;
-    out2.baseX = adjustTextX(outIntersectRect.x, outIntersectRect.width, textAlign, true);
-    out2.baseY = adjustTextY2(outIntersectRect.y, outIntersectRect.height, textVerticalAlign, true);
-  }
-  var tmpCITCTextRect = new BoundingRect_default(0, 0, 0, 0);
-  var tmpCITCIntersectRectOpt = { outIntersectRect: {}, clamp: true };
-  function formatText(text) {
-    return text != null ? text += "" : text = "";
-  }
-  function tSpanCreateBoundingRect(style) {
-    const text = formatText(style.text);
-    const font = style.font;
-    const contentWidth = measureWidth(ensureFontMeasureInfo(font), text);
-    const contentHeight = getLineHeight(font);
-    return tSpanCreateBoundingRect2(
-      style,
-      contentWidth,
-      contentHeight,
-      null
-    );
-  }
-  function tSpanCreateBoundingRect2(style, contentWidth, contentHeight, forceLineWidth) {
-    const rect = new BoundingRect_default(
-      adjustTextX(style.x || 0, contentWidth, style.textAlign),
-      adjustTextY2(style.y || 0, contentHeight, style.textBaseline),
-      /**
-       * Text boundary should be the real text width.
-       * Otherwise, there will be extra space in the
-       * bounding rect calculated.
-       */
-      contentWidth,
-      contentHeight
-    );
-    const lineWidth = forceLineWidth != null ? forceLineWidth : tSpanHasStroke(style) ? style.lineWidth : 0;
-    if (lineWidth > 0) {
-      rect.x -= lineWidth / 2;
-      rect.y -= lineWidth / 2;
-      rect.width += lineWidth;
-      rect.height += lineWidth;
-    }
-    return rect;
-  }
-  function tSpanHasStroke(style) {
-    const stroke = style.stroke;
-    return stroke != null && stroke !== "none" && style.lineWidth > 0;
-  }
-  function retrieveRichStyleOption(rich, styleName) {
-    return styleName && notProtoKey(styleName) && hasOwn(rich, styleName) && rich[styleName] || {};
-  }
 
   // ../zrender/src/graphic/TSpan.ts
   var DEFAULT_TSPAN_STYLE = defaults({
@@ -11291,1236 +11291,6 @@ var echarts = (() => {
   HTMLText.prototype.type = "html-text";
   HTMLText.prototype.culling = true;
   var HTMLText_default = HTMLText;
-
-  // src/util/number.ts
-  var RADIAN_EPSILON = 1e-4;
-  var TO_FIXED_SUPPORTED_PRECISION_MAX = 20;
-  var DEFAULT_PRECISION_FOR_ROUNDING_ERROR = 14;
-  function _trim(str) {
-    return str.replace(/^\s+|\s+$/g, "");
-  }
-  var mathMin4 = Math.min;
-  var mathMax4 = Math.max;
-  var mathAbs3 = Math.abs;
-  var mathRound2 = Math.round;
-  var mathFloor = Math.floor;
-  var mathCeil = Math.ceil;
-  var mathPow2 = Math.pow;
-  var mathLog = Math.log;
-  var mathLN10 = Math.LN10;
-  var mathPI = Math.PI;
-  var mathRandom = Math.random;
-  function linearMap(val, domain, range, clamp) {
-    const d0 = domain[0];
-    const d1 = domain[1];
-    const r0 = range[0];
-    const r1 = range[1];
-    const subDomain = d1 - d0;
-    const subRange = r1 - r0;
-    if (subDomain === 0) {
-      return subRange === 0 ? r0 : (r0 + r1) / 2;
-    }
-    if (clamp) {
-      if (subDomain > 0) {
-        if (val <= d0) {
-          return r0;
-        } else if (val >= d1) {
-          return r1;
-        }
-      } else {
-        if (val >= d0) {
-          return r0;
-        } else if (val <= d1) {
-          return r1;
-        }
-      }
-    } else {
-      if (val === d0) {
-        return r0;
-      }
-      if (val === d1) {
-        return r1;
-      }
-    }
-    return (val - d0) / subDomain * subRange + r0;
-  }
-  var parsePercent2 = parsePositionOption;
-  function parsePositionOption(option, percentBase, percentOffset) {
-    switch (option) {
-      case "center":
-      case "middle":
-        option = "50%";
-        break;
-      case "left":
-      case "top":
-        option = "0%";
-        break;
-      case "right":
-      case "bottom":
-        option = "100%";
-        break;
-    }
-    return parsePositionSizeOption(option, percentBase, percentOffset);
-  }
-  function parsePositionSizeOption(option, percentBase, percentOffset) {
-    if (isString(option)) {
-      if (isOptionStringPercent(option)) {
-        return parseFloat(option) / 100 * percentBase + (percentOffset || 0);
-      }
-      return parseFloat(option);
-    }
-    return option == null ? NaN : +option;
-  }
-  function isPositionSizeOptionPercent(option) {
-    return isString(option) && isOptionStringPercent(option);
-  }
-  function isOptionStringPercent(option) {
-    return !!_trim(option).match(/%$/);
-  }
-  function round(x, precision, returnStr) {
-    if (false) {
-      assert(precision != null);
-    }
-    if (isNaN(precision)) {
-      return returnStr ? "" + x : +x;
-    }
-    precision = mathMin4(mathMax4(0, precision), TO_FIXED_SUPPORTED_PRECISION_MAX);
-    x = (+x).toFixed(precision);
-    return returnStr ? x : +x;
-  }
-  function roundLegacy(x, precision, returnStr) {
-    if (precision == null) {
-      precision = 10;
-    }
-    return round(x, precision, returnStr);
-  }
-  function asc(arr) {
-    arr.sort(function(a, b) {
-      return a - b;
-    });
-    return arr;
-  }
-  function getPrecision(val) {
-    val = +val;
-    if (isNaN(val)) {
-      return 0;
-    }
-    if (val > 1e-14) {
-      let e2 = 1;
-      for (let i = 0; i < 15; i++, e2 *= 10) {
-        if (mathRound2(val * e2) / e2 === val) {
-          return i;
-        }
-      }
-    }
-    return getPrecisionSafe(val);
-  }
-  function getPrecisionSafe(val) {
-    const str = val.toString().toLowerCase();
-    const eIndex = str.indexOf("e");
-    const exp = eIndex > 0 ? +str.slice(eIndex + 1) : 0;
-    const significandPartLen = eIndex > 0 ? eIndex : str.length;
-    const dotIndex = str.indexOf(".");
-    const decimalPartLen = dotIndex < 0 ? 0 : significandPartLen - 1 - dotIndex;
-    return mathMax4(0, decimalPartLen - exp);
-  }
-  function getPixelPrecision(dataExtent, pixelExtent) {
-    const dataQuantity = mathFloor(mathLog(dataExtent[1] - dataExtent[0]) / mathLN10);
-    const sizeQuantity = mathRound2(mathLog(mathAbs3(pixelExtent[1] - pixelExtent[0])) / mathLN10);
-    const precision = mathMin4(mathMax4(-dataQuantity + sizeQuantity, 0), TO_FIXED_SUPPORTED_PRECISION_MAX);
-    return !isFinite(precision) ? TO_FIXED_SUPPORTED_PRECISION_MAX : precision;
-  }
-  function getAcceptableTickPrecision(dataExtent, pxSpan, pxDiffAcceptable) {
-    const dataSpan = mathAbs3(dataExtent[1] - dataExtent[0]);
-    if (!isFinite(dataSpan) || dataSpan === 0) {
-      return NaN;
-    }
-    const dataExp2 = mathLog(2 * mathAbs3(pxDiffAcceptable || 1) * mathAbs3(dataSpan)) / mathLN10;
-    const pxExp = mathLog(mathAbs3(pxSpan)) / mathLN10;
-    let precision = mathMax4(0, mathCeil(-dataExp2 + pxExp));
-    if (!isFinite(precision)) {
-      precision = NaN;
-    }
-    return precision;
-  }
-  function getPercentWithPrecision(valueList, idx, precision) {
-    if (!valueList[idx]) {
-      return 0;
-    }
-    const seats = getPercentSeats(valueList, precision);
-    return seats[idx] || 0;
-  }
-  function getPercentSeats(valueList, precision) {
-    const sum2 = reduce(valueList, function(acc, val) {
-      return acc + (isNaN(val) ? 0 : val);
-    }, 0);
-    if (sum2 === 0) {
-      return [];
-    }
-    const digits = mathPow2(10, precision);
-    const votesPerQuota = map(valueList, function(val) {
-      return (isNaN(val) ? 0 : val) / sum2 * digits * 100;
-    });
-    const targetSeats = digits * 100;
-    const seats = map(votesPerQuota, function(votes) {
-      return mathFloor(votes);
-    });
-    let currentSum = reduce(seats, function(acc, val) {
-      return acc + val;
-    }, 0);
-    const remainder = map(votesPerQuota, function(votes, idx) {
-      return votes - seats[idx];
-    });
-    while (currentSum < targetSeats) {
-      let max3 = Number.NEGATIVE_INFINITY;
-      let maxId = null;
-      for (let i = 0, len2 = remainder.length; i < len2; ++i) {
-        if (remainder[i] > max3) {
-          max3 = remainder[i];
-          maxId = i;
-        }
-      }
-      ++seats[maxId];
-      remainder[maxId] = 0;
-      ++currentSum;
-    }
-    return map(seats, function(seat) {
-      return seat / digits;
-    });
-  }
-  function addSafe(val0, val1) {
-    const maxPrecision = mathMax4(getPrecision(val0), getPrecision(val1));
-    const sum2 = val0 + val1;
-    return maxPrecision > TO_FIXED_SUPPORTED_PRECISION_MAX ? sum2 : round(sum2, maxPrecision);
-  }
-  var MAX_SAFE_INTEGER2 = mathPow2(2, 53) - 1;
-  function remRadian(radian) {
-    const pi2 = mathPI * 2;
-    return (radian % pi2 + pi2) % pi2;
-  }
-  function isRadianAroundZero(val) {
-    return val > -RADIAN_EPSILON && val < RADIAN_EPSILON;
-  }
-  var TIME_REG = /^(?:(\d{4})(?:[-\/](\d{1,2})(?:[-\/](\d{1,2})(?:[T ](\d{1,2})(?::(\d{1,2})(?::(\d{1,2})(?:[.,](\d+))?)?)?(Z|[\+\-]\d\d:?\d\d)?)?)?)?)?$/;
-  function parseDate(value) {
-    if (value instanceof Date) {
-      return value;
-    } else if (isString(value)) {
-      const match = TIME_REG.exec(value);
-      if (!match) {
-        return /* @__PURE__ */ new Date(NaN);
-      }
-      if (!match[8]) {
-        return new Date(
-          +match[1],
-          +(match[2] || 1) - 1,
-          +match[3] || 1,
-          +match[4] || 0,
-          +(match[5] || 0),
-          +match[6] || 0,
-          match[7] ? +match[7].substring(0, 3) : 0
-        );
-      } else {
-        let hour = +match[4] || 0;
-        if (match[8].toUpperCase() !== "Z") {
-          hour -= +match[8].slice(0, 3);
-        }
-        return new Date(Date.UTC(
-          +match[1],
-          +(match[2] || 1) - 1,
-          +match[3] || 1,
-          hour,
-          +(match[5] || 0),
-          +match[6] || 0,
-          match[7] ? +match[7].substring(0, 3) : 0
-        ));
-      }
-    } else if (value == null) {
-      return /* @__PURE__ */ new Date(NaN);
-    }
-    return new Date(mathRound2(value));
-  }
-  function quantity(val) {
-    return mathPow2(10, quantityExponent(val));
-  }
-  function quantityExponent(val) {
-    if (val === 0) {
-      return 0;
-    }
-    let exp = mathFloor(mathLog(val) / mathLN10);
-    if (val / mathPow2(10, exp) >= 10) {
-      exp++;
-    }
-    return exp;
-  }
-  var NICE_MODE_MIN = 2;
-  function nice(val, mode) {
-    const exponent = quantityExponent(val);
-    const exp10 = mathPow2(10, exponent);
-    const f = val / exp10;
-    let nf;
-    if (mode === NICE_MODE_MIN) {
-      nf = 1;
-    } else if (mode) {
-      if (f < 1.5) {
-        nf = 1;
-      } else if (f < 2.5) {
-        nf = 2;
-      } else if (f < 4) {
-        nf = 3;
-      } else if (f < 7) {
-        nf = 5;
-      } else {
-        nf = 10;
-      }
-    } else {
-      if (f < 1) {
-        nf = 1;
-      } else if (f < 2) {
-        nf = 2;
-      } else if (f < 3) {
-        nf = 3;
-      } else if (f < 5) {
-        nf = 5;
-      } else {
-        nf = 10;
-      }
-    }
-    val = nf * exp10;
-    return round(val, -exponent);
-  }
-  function quantile(ascArr, p) {
-    const H = (ascArr.length - 1) * p + 1;
-    const h = mathFloor(H);
-    const v = +ascArr[h - 1];
-    const e2 = H - h;
-    return e2 ? v + e2 * (ascArr[h] - v) : v;
-  }
-  function reformIntervals(list) {
-    list.sort(function(a, b) {
-      return littleThan2(a, b, 0) ? -1 : 1;
-    });
-    let curr = -Infinity;
-    let currClose = 1;
-    for (let i = 0; i < list.length; ) {
-      const interval = list[i].interval;
-      const close = list[i].close;
-      for (let lg = 0; lg < 2; lg++) {
-        if (interval[lg] <= curr) {
-          interval[lg] = curr;
-          close[lg] = !lg ? 1 - currClose : 1;
-        }
-        curr = interval[lg];
-        currClose = close[lg];
-      }
-      if (interval[0] === interval[1] && close[0] * close[1] !== 1) {
-        list.splice(i, 1);
-      } else {
-        i++;
-      }
-    }
-    return list;
-    function littleThan2(a, b, lg) {
-      return a.interval[lg] < b.interval[lg] || a.interval[lg] === b.interval[lg] && (a.close[lg] - b.close[lg] === (!lg ? 1 : -1) || !lg && littleThan2(a, b, 1));
-    }
-  }
-  function numericToNumber(val) {
-    const valFloat = parseFloat(val);
-    return valFloat == val && (valFloat !== 0 || !isString(val) || val.indexOf("x") <= 0) ? valFloat : NaN;
-  }
-  function isNumeric(val) {
-    return !isNaN(numericToNumber(val));
-  }
-  function getRandomIdBase() {
-    return mathRound2(mathRandom() * 9);
-  }
-  function getGreatestCommonDividor(a, b) {
-    if (b === 0) {
-      return a;
-    }
-    return getGreatestCommonDividor(b, a % b);
-  }
-  function getLeastCommonMultiple(a, b) {
-    if (a == null) {
-      return b;
-    }
-    if (b == null) {
-      return a;
-    }
-    return a * b / getGreatestCommonDividor(a, b);
-  }
-  function isNullableNumberFinite(val) {
-    return val != null && isFinite(val);
-  }
-
-  // src/util/log.ts
-  var ECHARTS_PREFIX = "[ECharts] ";
-  var storedLogs = {};
-  var hasConsole = typeof console !== "undefined" && console.warn && console.log;
-  function outputLog(type, str, onlyOnce) {
-    if (hasConsole) {
-      if (onlyOnce) {
-        if (storedLogs[str]) {
-          return;
-        }
-        storedLogs[str] = true;
-      }
-      console[type](ECHARTS_PREFIX + str);
-    }
-  }
-  function warn(str, onlyOnce) {
-    outputLog("warn", str, onlyOnce);
-  }
-  function error(str, onlyOnce) {
-    outputLog("error", str, onlyOnce);
-  }
-  function deprecateLog(str) {
-    if (false) {
-      outputLog("warn", "DEPRECATED: " + str, true);
-    }
-  }
-  function throwError(msg) {
-    throw new Error(msg);
-  }
-
-  // src/util/model.ts
-  function interpolateNumber2(p0, p1, percent) {
-    return (p1 - p0) * percent + p0;
-  }
-  var DUMMY_COMPONENT_NAME_PREFIX = "series\0";
-  var INTERNAL_COMPONENT_ID_PREFIX = "\0_ec_\0";
-  function normalizeToArray(value) {
-    return value instanceof Array ? value : value == null ? [] : [value];
-  }
-  function defaultEmphasis(opt, key, subOpts) {
-    if (opt) {
-      opt[key] = opt[key] || {};
-      opt.emphasis = opt.emphasis || {};
-      opt.emphasis[key] = opt.emphasis[key] || {};
-      for (let i = 0, len2 = subOpts.length; i < len2; i++) {
-        const subOptName = subOpts[i];
-        if (!opt.emphasis[key].hasOwnProperty(subOptName) && opt[key].hasOwnProperty(subOptName)) {
-          opt.emphasis[key][subOptName] = opt[key][subOptName];
-        }
-      }
-    }
-  }
-  var TEXT_STYLE_OPTIONS = [
-    "fontStyle",
-    "fontWeight",
-    "fontSize",
-    "fontFamily",
-    "rich",
-    "tag",
-    "color",
-    "textBorderColor",
-    "textBorderWidth",
-    "width",
-    "height",
-    "lineHeight",
-    "align",
-    "verticalAlign",
-    "baseline",
-    "shadowColor",
-    "shadowBlur",
-    "shadowOffsetX",
-    "shadowOffsetY",
-    "textShadowColor",
-    "textShadowBlur",
-    "textShadowOffsetX",
-    "textShadowOffsetY",
-    "backgroundColor",
-    "borderColor",
-    "borderWidth",
-    "borderRadius",
-    "padding"
-  ];
-  function getDataItemValue(dataItem) {
-    return isObject(dataItem) && !isArray(dataItem) && !(dataItem instanceof Date) ? dataItem.value : dataItem;
-  }
-  function isDataItemOption(dataItem) {
-    return isObject(dataItem) && !(dataItem instanceof Array);
-  }
-  function mappingToExists(existings, newCmptOptions, mode) {
-    const isNormalMergeMode = mode === "normalMerge";
-    const isReplaceMergeMode = mode === "replaceMerge";
-    const isReplaceAllMode = mode === "replaceAll";
-    existings = existings || [];
-    newCmptOptions = (newCmptOptions || []).slice();
-    const existingIdIdxMap = createHashMap();
-    each(newCmptOptions, function(cmptOption, index) {
-      if (!isObject(cmptOption)) {
-        newCmptOptions[index] = null;
-        return;
-      }
-      if (false) {
-        if (cmptOption.id != null && !isValidIdOrName(cmptOption.id)) {
-          warnInvalidateIdOrName(cmptOption.id);
-        }
-        if (cmptOption.name != null && !isValidIdOrName(cmptOption.name)) {
-          warnInvalidateIdOrName(cmptOption.name);
-        }
-      }
-    });
-    const result = prepareResult(existings, existingIdIdxMap, mode);
-    if (isNormalMergeMode || isReplaceMergeMode) {
-      mappingById(result, existings, existingIdIdxMap, newCmptOptions);
-    }
-    if (isNormalMergeMode) {
-      mappingByName(result, newCmptOptions);
-    }
-    if (isNormalMergeMode || isReplaceMergeMode) {
-      mappingByIndex(result, newCmptOptions, isReplaceMergeMode);
-    } else if (isReplaceAllMode) {
-      mappingInReplaceAllMode(result, newCmptOptions);
-    }
-    makeIdAndName(result);
-    return result;
-  }
-  function prepareResult(existings, existingIdIdxMap, mode) {
-    const result = [];
-    if (mode === "replaceAll") {
-      return result;
-    }
-    for (let index = 0; index < existings.length; index++) {
-      const existing = existings[index];
-      if (existing && existing.id != null) {
-        existingIdIdxMap.set(existing.id, index);
-      }
-      result.push({
-        existing: mode === "replaceMerge" || isComponentIdInternal(existing) ? null : existing,
-        newOption: null,
-        keyInfo: null,
-        brandNew: null
-      });
-    }
-    return result;
-  }
-  function mappingById(result, existings, existingIdIdxMap, newCmptOptions) {
-    each(newCmptOptions, function(cmptOption, index) {
-      if (!cmptOption || cmptOption.id == null) {
-        return;
-      }
-      const optionId = makeComparableKey(cmptOption.id);
-      const existingIdx = existingIdIdxMap.get(optionId);
-      if (existingIdx != null) {
-        const resultItem = result[existingIdx];
-        assert(
-          !resultItem.newOption,
-          'Duplicated option on id "' + optionId + '".'
-        );
-        resultItem.newOption = cmptOption;
-        resultItem.existing = existings[existingIdx];
-        newCmptOptions[index] = null;
-      }
-    });
-  }
-  function mappingByName(result, newCmptOptions) {
-    each(newCmptOptions, function(cmptOption, index) {
-      if (!cmptOption || cmptOption.name == null) {
-        return;
-      }
-      for (let i = 0; i < result.length; i++) {
-        const existing = result[i].existing;
-        if (!result[i].newOption && existing && (existing.id == null || cmptOption.id == null) && !isComponentIdInternal(cmptOption) && !isComponentIdInternal(existing) && keyExistAndEqual("name", existing, cmptOption)) {
-          result[i].newOption = cmptOption;
-          newCmptOptions[index] = null;
-          return;
-        }
-      }
-    });
-  }
-  function mappingByIndex(result, newCmptOptions, brandNew) {
-    each(newCmptOptions, function(cmptOption) {
-      if (!cmptOption) {
-        return;
-      }
-      let resultItem;
-      let nextIdx = 0;
-      while (
-        // Be `!resultItem` only when `nextIdx >= result.length`.
-        (resultItem = result[nextIdx]) && (resultItem.newOption || isComponentIdInternal(resultItem.existing) || // In mode "replaceMerge", here no not-mapped-non-internal-existing.
-        resultItem.existing && cmptOption.id != null && !keyExistAndEqual("id", cmptOption, resultItem.existing))
-      ) {
-        nextIdx++;
-      }
-      if (resultItem) {
-        resultItem.newOption = cmptOption;
-        resultItem.brandNew = brandNew;
-      } else {
-        result.push({
-          newOption: cmptOption,
-          brandNew,
-          existing: null,
-          keyInfo: null
-        });
-      }
-      nextIdx++;
-    });
-  }
-  function mappingInReplaceAllMode(result, newCmptOptions) {
-    each(newCmptOptions, function(cmptOption) {
-      result.push({
-        newOption: cmptOption,
-        brandNew: true,
-        existing: null,
-        keyInfo: null
-      });
-    });
-  }
-  function makeIdAndName(mapResult) {
-    const idMap = createHashMap();
-    each(mapResult, function(item) {
-      const existing = item.existing;
-      existing && idMap.set(existing.id, item);
-    });
-    each(mapResult, function(item) {
-      const opt = item.newOption;
-      assert(
-        !opt || opt.id == null || !idMap.get(opt.id) || idMap.get(opt.id) === item,
-        "id duplicates: " + (opt && opt.id)
-      );
-      opt && opt.id != null && idMap.set(opt.id, item);
-      !item.keyInfo && (item.keyInfo = {});
-    });
-    each(mapResult, function(item, index) {
-      const existing = item.existing;
-      const opt = item.newOption;
-      const keyInfo = item.keyInfo;
-      if (!isObject(opt)) {
-        return;
-      }
-      keyInfo.name = opt.name != null ? makeComparableKey(opt.name) : existing ? existing.name : DUMMY_COMPONENT_NAME_PREFIX + index;
-      if (existing) {
-        keyInfo.id = makeComparableKey(existing.id);
-      } else if (opt.id != null) {
-        keyInfo.id = makeComparableKey(opt.id);
-      } else {
-        let idNum = 0;
-        do {
-          keyInfo.id = "\0" + keyInfo.name + "\0" + idNum++;
-        } while (idMap.get(keyInfo.id));
-      }
-      idMap.set(keyInfo.id, item);
-    });
-  }
-  function keyExistAndEqual(attr, obj1, obj2) {
-    const key1 = convertOptionIdName(obj1[attr], null);
-    const key2 = convertOptionIdName(obj2[attr], null);
-    return key1 != null && key2 != null && key1 === key2;
-  }
-  function makeComparableKey(val) {
-    if (false) {
-      if (val == null) {
-        throw new Error();
-      }
-    }
-    return convertOptionIdName(val, "");
-  }
-  function convertOptionIdName(idOrName, defaultValue) {
-    if (idOrName == null) {
-      return defaultValue;
-    }
-    return isString(idOrName) ? idOrName : isNumber(idOrName) || isStringSafe(idOrName) ? idOrName + "" : defaultValue;
-  }
-  function convertOptionIdNameLoose(idOrName) {
-    return idOrName == null ? idOrName : idOrName + "";
-  }
-  function isNameSpecified(componentModel) {
-    const name = componentModel.name;
-    return !!(name && name.indexOf(DUMMY_COMPONENT_NAME_PREFIX));
-  }
-  function isComponentIdInternal(cmptOption) {
-    return cmptOption && cmptOption.id != null && makeComparableKey(cmptOption.id).indexOf(INTERNAL_COMPONENT_ID_PREFIX) === 0;
-  }
-  function makeInternalComponentId(idSuffix) {
-    return INTERNAL_COMPONENT_ID_PREFIX + idSuffix;
-  }
-  function setComponentTypeToKeyInfo(mappingResult, mainType, componentModelCtor) {
-    each(mappingResult, function(item) {
-      const newOption = item.newOption;
-      if (isObject(newOption)) {
-        item.keyInfo.mainType = mainType;
-        item.keyInfo.subType = determineSubType(mainType, newOption, item.existing, componentModelCtor);
-      }
-    });
-  }
-  function determineSubType(mainType, newCmptOption, existComponent, componentModelCtor) {
-    const subType = newCmptOption.type ? newCmptOption.type : existComponent ? existComponent.subType : componentModelCtor.determineSubType(mainType, newCmptOption);
-    return subType;
-  }
-  function compressBatches(batchA, batchB) {
-    const mapA = {};
-    const mapB = {};
-    makeMap(batchA || [], mapA);
-    makeMap(batchB || [], mapB, mapA);
-    return [mapToArray(mapA), mapToArray(mapB)];
-    function makeMap(sourceBatch, map3, otherMap) {
-      for (let i = 0, len2 = sourceBatch.length; i < len2; i++) {
-        const seriesId = convertOptionIdName(sourceBatch[i].seriesId, null);
-        if (seriesId == null) {
-          return;
-        }
-        const dataIndices = normalizeToArray(sourceBatch[i].dataIndex);
-        const otherDataIndices = otherMap && otherMap[seriesId];
-        for (let j = 0, lenj = dataIndices.length; j < lenj; j++) {
-          const dataIndex = dataIndices[j];
-          if (otherDataIndices && otherDataIndices[dataIndex]) {
-            otherDataIndices[dataIndex] = null;
-          } else {
-            (map3[seriesId] || (map3[seriesId] = {}))[dataIndex] = 1;
-          }
-        }
-      }
-    }
-    function mapToArray(map3, isData) {
-      const result = [];
-      for (const i in map3) {
-        if (map3.hasOwnProperty(i) && map3[i] != null) {
-          if (isData) {
-            result.push(+i);
-          } else {
-            const dataIndices = mapToArray(map3[i], true);
-            dataIndices.length && result.push({ seriesId: i, dataIndex: dataIndices });
-          }
-        }
-      }
-      return result;
-    }
-  }
-  function queryDataIndex(data, payload) {
-    if (payload.dataIndexInside != null) {
-      return payload.dataIndexInside;
-    } else if (payload.dataIndex != null) {
-      return isArray(payload.dataIndex) ? map(payload.dataIndex, function(value) {
-        return data.indexOfRawIndex(value);
-      }) : data.indexOfRawIndex(payload.dataIndex);
-    } else if (payload.name != null) {
-      return isArray(payload.name) ? map(payload.name, function(value) {
-        return data.indexOfName(value);
-      }) : data.indexOfName(payload.name);
-    }
-  }
-  function makeInner() {
-    const key = "__ec_inner_" + innerUniqueIndex++;
-    return function(hostObj) {
-      return hostObj[key] || (hostObj[key] = {});
-    };
-  }
-  var innerUniqueIndex = getRandomIdBase();
-  function parseFinder(ecModel, finderInput, opt) {
-    const { mainTypeSpecified, queryOptionMap, others } = preParseFinder(finderInput, opt);
-    const result = others;
-    const defaultMainType = opt ? opt.defaultMainType : null;
-    if (!mainTypeSpecified && defaultMainType) {
-      queryOptionMap.set(defaultMainType, {});
-    }
-    queryOptionMap.each(function(queryOption, mainType) {
-      const queryResult = queryReferringComponents(
-        ecModel,
-        mainType,
-        queryOption,
-        {
-          useDefault: defaultMainType === mainType,
-          enableAll: opt && opt.enableAll != null ? opt.enableAll : true,
-          enableNone: opt && opt.enableNone != null ? opt.enableNone : true
-        }
-      );
-      result[mainType + "Models"] = queryResult.models;
-      result[mainType + "Model"] = queryResult.models[0];
-    });
-    return result;
-  }
-  function preParseFinder(finderInput, opt) {
-    let finder;
-    if (isString(finderInput)) {
-      const obj = {};
-      obj[finderInput + "Index"] = 0;
-      finder = obj;
-    } else {
-      finder = finderInput;
-    }
-    const queryOptionMap = createHashMap();
-    const others = {};
-    let mainTypeSpecified = false;
-    each(finder, function(value, key) {
-      if (key === "dataIndex" || key === "dataIndexInside") {
-        others[key] = value;
-        return;
-      }
-      const parsedKey = key.match(/^(\w+)(Index|Id|Name)$/) || [];
-      const mainType = parsedKey[1];
-      const queryType = (parsedKey[2] || "").toLowerCase();
-      if (!mainType || !queryType || opt && opt.includeMainTypes && indexOf(opt.includeMainTypes, mainType) < 0) {
-        return;
-      }
-      mainTypeSpecified = mainTypeSpecified || !!mainType;
-      const queryOption = queryOptionMap.get(mainType) || queryOptionMap.set(mainType, {});
-      queryOption[queryType] = value;
-    });
-    return { mainTypeSpecified, queryOptionMap, others };
-  }
-  var SINGLE_REFERRING = { useDefault: true, enableAll: false, enableNone: false };
-  var MULTIPLE_REFERRING = { useDefault: false, enableAll: true, enableNone: true };
-  function queryReferringComponents(ecModel, mainType, userOption, opt) {
-    opt = opt || SINGLE_REFERRING;
-    let indexOption = userOption.index;
-    let idOption = userOption.id;
-    let nameOption = userOption.name;
-    const result = {
-      models: null,
-      specified: indexOption != null || idOption != null || nameOption != null
-    };
-    if (!result.specified) {
-      let firstCmpt;
-      result.models = opt.useDefault && (firstCmpt = ecModel.getComponent(mainType)) ? [firstCmpt] : [];
-      return result;
-    }
-    if (indexOption === "none" || indexOption === false) {
-      if (opt.enableNone) {
-        result.models = [];
-        return result;
-      } else {
-        if (false) {
-          error('`"none"` or `false` is not a valid value on index option.');
-        }
-        indexOption = -1;
-      }
-    }
-    if (indexOption === "all") {
-      if (opt.enableAll) {
-        indexOption = idOption = nameOption = null;
-      } else {
-        if (false) {
-          error('`"all"` is not a valid value on index option.');
-        }
-        indexOption = -1;
-      }
-    }
-    result.models = ecModel.queryComponents({
-      mainType,
-      index: indexOption,
-      id: idOption,
-      name: nameOption
-    });
-    return result;
-  }
-  function makeQueryConditionKindA(payload, mainType, subType) {
-    if (false) {
-      assert(mainType);
-    }
-    const query = {};
-    query[mainType + "Id"] = payload[mainType + "Id"];
-    query[mainType + "Index"] = payload[mainType + "Index"];
-    query[mainType + "Name"] = payload[mainType + "Name"];
-    const condition = { mainType, query };
-    subType && (condition.subType = subType);
-    return condition;
-  }
-  function setAttribute(dom, key, value) {
-    dom.setAttribute ? dom.setAttribute(key, value) : dom[key] = value;
-  }
-  function getAttribute(dom, key) {
-    return dom.getAttribute ? dom.getAttribute(key) : dom[key];
-  }
-  function getTooltipRenderMode(renderModeOption) {
-    if (renderModeOption === "auto") {
-      return env_default.domSupported ? "html" : "richText";
-    } else {
-      return renderModeOption || "html";
-    }
-  }
-  function groupData(array, getKey2) {
-    const buckets = createHashMap();
-    const keys2 = [];
-    each(array, function(item) {
-      const key = getKey2(item);
-      (buckets.get(key) || (keys2.push(key), buckets.set(key, []))).push(item);
-    });
-    return {
-      keys: keys2,
-      buckets
-    };
-  }
-  function interpolateRawValues(data, precision, sourceValue, targetValue, percent) {
-    const isAutoPrecision = precision == null || precision === "auto";
-    if (targetValue == null) {
-      return targetValue;
-    }
-    if (isNumber(targetValue)) {
-      const value = interpolateNumber2(
-        sourceValue || 0,
-        targetValue,
-        percent
-      );
-      return round(
-        value,
-        isAutoPrecision ? Math.max(
-          getPrecision(sourceValue || 0),
-          getPrecision(targetValue)
-        ) : precision
-      );
-    } else if (isString(targetValue)) {
-      return percent < 1 ? sourceValue : targetValue;
-    } else {
-      const interpolated = [];
-      const leftArr = sourceValue;
-      const rightArr = targetValue;
-      const length2 = Math.max(leftArr ? leftArr.length : 0, rightArr.length);
-      for (let i = 0; i < length2; ++i) {
-        const info = data.getDimensionInfo(i);
-        if (info && info.type === "ordinal") {
-          interpolated[i] = (percent < 1 && leftArr ? leftArr : rightArr)[i];
-        } else {
-          const leftVal = leftArr && leftArr[i] ? leftArr[i] : 0;
-          const rightVal = rightArr[i];
-          const value = interpolateNumber2(leftVal, rightVal, percent);
-          interpolated[i] = round(
-            value,
-            isAutoPrecision ? Math.max(
-              getPrecision(leftVal),
-              getPrecision(rightVal)
-            ) : precision
-          );
-        }
-      }
-      return interpolated;
-    }
-  }
-  var ListIterator = class {
-    /**
-     * The loop condition is `idx < end` if `step > 0`;
-     * The loop condition is `idx >= end` if `step < 0`.
-     *
-     * @param end By default `list.length` if `step > 0`; `0` if `step < 0`.
-     * @param step By default `1`.
-     */
-    reset(list, start2, end2, step) {
-      this._list = list;
-      this._step = step = step || 1;
-      this._idx = start2;
-      this._end = end2 != null ? end2 : step > 0 ? list.length : 0;
-      this.item = null;
-      this.key = NaN;
-      return this;
-    }
-    next() {
-      if (this._step > 0 ? this._idx < this._end : this._idx >= this._end) {
-        this.item = this._list[this._idx];
-        this.key = this._idx = this._idx + this._step;
-        return true;
-      }
-      return false;
-    }
-  };
-  function clearTmpModel(model) {
-    model.option = model.parentModel = model.ecModel = null;
-  }
-  function initExtentForUnion() {
-    return [Infinity, -Infinity];
-  }
-  function unionExtentFromNumber(extent, val) {
-    if (isValidNumberForExtent(val)) {
-      val < extent[0] && (extent[0] = val);
-      val > extent[1] && (extent[1] = val);
-    }
-  }
-  function unionExtentStartFromNumber(extent, val) {
-    if (isValidNumberForExtent(val) && val < extent[0]) {
-      extent[0] = val;
-    }
-  }
-  function unionExtentEndFromNumber(extent, val) {
-    if (isValidNumberForExtent(val) && val > extent[1]) {
-      extent[1] = val;
-    }
-  }
-  function unionExtentFromExtent(tarExtent, srcExtent) {
-    if (isValidBoundsForExtent(srcExtent[0], srcExtent[1])) {
-      srcExtent[0] < tarExtent[0] && (tarExtent[0] = srcExtent[0]);
-      srcExtent[1] > tarExtent[1] && (tarExtent[1] = srcExtent[1]);
-    }
-  }
-  function isValidNumberForExtent(val) {
-    return val != null && isFinite(val);
-  }
-  function isValidBoundsForExtent(start2, end2) {
-    return isValidNumberForExtent(start2) && isValidNumberForExtent(end2) && start2 <= end2;
-  }
-  function extentHasValue(extent) {
-    const span = extent[1] - extent[0];
-    return isFinite(span) && span >= 0;
-  }
-  function ensureExtentAscSimply(extent) {
-    if (isValidBoundsForExtent(extent[0], extent[1]) && extent[0] > extent[1]) {
-      extent[0] = extent[1];
-    }
-  }
-  function makeCallOnlyOnce() {
-    const hiddenKey = "__ec_once_" + onceUniqueIndex++;
-    return function(hostObj, cb) {
-      if (false) {
-        assert(hostObj);
-      }
-      if (!hasOwn(hostObj, hiddenKey)) {
-        hostObj[hiddenKey] = 1;
-        cb();
-      }
-    };
-  }
-  var onceUniqueIndex = getRandomIdBase();
-  function removeDuplicates(arr, getKey2, resolve) {
-    const dupMap = createHashMap();
-    let writeIdx = 0;
-    each(arr, function(item) {
-      const key = getKey2(item);
-      if (false) {
-        assert(isString(key));
-      }
-      const count2 = dupMap.get(key) || 0;
-      if (resolve) {
-        resolve(item, count2);
-      }
-      if (!count2 && !resolve) {
-        arr[writeIdx++] = item;
-      }
-      dupMap.set(key, count2 + 1);
-    });
-    if (!resolve) {
-      arr.length = writeIdx;
-    }
-  }
-  function removeDuplicatesGetKeyFromValueProp(item) {
-    if (false) {
-      assert(item.value != null);
-    }
-    return item.value + "";
-  }
-  function removeDuplicatesGetKeyFromItemItself(item) {
-    if (false) {
-      assert(item != null);
-    }
-    return item + "";
-  }
-  function getIncrementalId(seriesModel, useIncremental) {
-    return retrieve2(useIncremental, true) ? seriesModel.seriesIndex + 2 : 0;
-  }
-  function preparePipelineContext(seriesModel, view, pipeline) {
-    const dataLen = seriesModel.getData().count();
-    return {
-      progressiveRender: pipeline.progressiveEnabled && view.incrementalPrepareRender && dataLen >= pipeline.threshold,
-      large: seriesModel.get("large") && dataLen >= seriesModel.get("largeThreshold"),
-      // TODO: modDataCount should not updated if `appendData`, otherwise cause whole repaint.
-      // see `test/candlestick-large3.html`
-      modDataCount: seriesModel.get("progressiveChunkMode") === "mod" ? seriesModel.getData().count() : null
-    };
-  }
-  function createSimpleOverallStageHandler(seriesType2, overallReset) {
-    return {
-      seriesType: seriesType2,
-      overallReset
-    };
-  }
-  function createSimpleOverallStageHandler2(overallReset) {
-    return {
-      overallReset
-    };
-  }
-
-  // src/util/clazz.ts
-  var TYPE_DELIMITER = ".";
-  var IS_CONTAINER = "___EC__COMPONENT__CONTAINER___";
-  var IS_EXTENDED_CLASS = "___EC__EXTENDED_CLASS___";
-  function parseClassType(componentType) {
-    const ret = { main: "", sub: "" };
-    if (componentType) {
-      const typeArr = componentType.split(TYPE_DELIMITER);
-      ret.main = typeArr[0] || "";
-      ret.sub = typeArr[1] || "";
-    }
-    return ret;
-  }
-  function checkClassType(componentType) {
-    assert(
-      /^[a-zA-Z0-9_]+([.][a-zA-Z0-9_]+)?$/.test(componentType),
-      'componentType "' + componentType + '" illegal'
-    );
-  }
-  function isExtendedClass(clz) {
-    return !!(clz && clz[IS_EXTENDED_CLASS]);
-  }
-  function enableClassExtend(rootClz, mandatoryMethods) {
-    rootClz.$constructor = rootClz;
-    rootClz.extend = function(proto) {
-      if (false) {
-        each(mandatoryMethods, function(method) {
-          if (!proto[method]) {
-            console.warn(
-              "Method `" + method + "` should be implemented" + (proto.type ? " in " + proto.type : "") + "."
-            );
-          }
-        });
-      }
-      const superClass = this;
-      let ExtendedClass;
-      if (isESClass(superClass)) {
-        ExtendedClass = class extends superClass {
-          constructor() {
-            super(...arguments);
-          }
-        };
-      } else {
-        ExtendedClass = function() {
-          (proto.$constructor || superClass).apply(this, arguments);
-        };
-        inherits(ExtendedClass, this);
-      }
-      extend(ExtendedClass.prototype, proto);
-      ExtendedClass[IS_EXTENDED_CLASS] = true;
-      ExtendedClass.extend = this.extend;
-      ExtendedClass.superCall = superCall;
-      ExtendedClass.superApply = superApply;
-      ExtendedClass.superClass = superClass;
-      return ExtendedClass;
-    };
-  }
-  function isESClass(fn) {
-    return isFunction(fn) && /^class\s/.test(Function.prototype.toString.call(fn));
-  }
-  function mountExtend(SubClz, SupperClz) {
-    SubClz.extend = SupperClz.extend;
-  }
-  var classBase = Math.round(Math.random() * 10);
-  function enableClassCheck(target) {
-    const classAttr = ["__\0is_clz", classBase++].join("_");
-    target.prototype[classAttr] = true;
-    if (false) {
-      assert(!target.isInstance, 'The method "is" can not be defined.');
-    }
-    target.isInstance = function(obj) {
-      return !!(obj && obj[classAttr]);
-    };
-  }
-  function superCall(context, methodName, ...args) {
-    return this.superClass.prototype[methodName].apply(context, args);
-  }
-  function superApply(context, methodName, args) {
-    return this.superClass.prototype[methodName].apply(context, args);
-  }
-  function enableClassManagement(target) {
-    const storage2 = {};
-    target.registerClass = function(clz) {
-      const componentFullType = clz.type || clz.prototype.type;
-      if (componentFullType) {
-        checkClassType(componentFullType);
-        clz.prototype.type = componentFullType;
-        const componentTypeInfo = parseClassType(componentFullType);
-        if (!componentTypeInfo.sub) {
-          if (false) {
-            if (storage2[componentTypeInfo.main]) {
-              console.warn(componentTypeInfo.main + " exists.");
-            }
-          }
-          storage2[componentTypeInfo.main] = clz;
-        } else if (componentTypeInfo.sub !== IS_CONTAINER) {
-          const container = makeContainer(componentTypeInfo);
-          container[componentTypeInfo.sub] = clz;
-        }
-      }
-      return clz;
-    };
-    target.getClass = function(mainType, subType, throwWhenNotFound) {
-      let clz = storage2[mainType];
-      if (clz && clz[IS_CONTAINER]) {
-        clz = subType ? clz[subType] : null;
-      }
-      if (throwWhenNotFound && !clz) {
-        throw new Error(
-          !subType ? mainType + ".type should be specified." : "Component " + mainType + "." + (subType || "") + " is used but not imported."
-        );
-      }
-      return clz;
-    };
-    target.getClassesByMainType = function(componentType) {
-      const componentTypeInfo = parseClassType(componentType);
-      const result = [];
-      const obj = storage2[componentTypeInfo.main];
-      if (obj && obj[IS_CONTAINER]) {
-        each(obj, function(o, type) {
-          type !== IS_CONTAINER && result.push(o);
-        });
-      } else {
-        result.push(obj);
-      }
-      return result;
-    };
-    target.hasClass = function(componentType) {
-      const componentTypeInfo = parseClassType(componentType);
-      return !!storage2[componentTypeInfo.main];
-    };
-    target.getAllClassMainTypes = function() {
-      const types = [];
-      each(storage2, function(obj, type) {
-        types.push(type);
-      });
-      return types;
-    };
-    target.hasSubTypes = function(componentType) {
-      const componentTypeInfo = parseClassType(componentType);
-      const obj = storage2[componentTypeInfo.main];
-      return obj && obj[IS_CONTAINER];
-    };
-    function makeContainer(componentTypeInfo) {
-      let container = storage2[componentTypeInfo.main];
-      if (!container || !container[IS_CONTAINER]) {
-        container = storage2[componentTypeInfo.main] = {};
-        container[IS_CONTAINER] = true;
-      }
-      return container;
-    }
-  }
-
-  // src/model/mixin/makeStyleMapper.ts
-  function makeStyleMapper(properties, ignoreParent) {
-    for (let i = 0; i < properties.length; i++) {
-      if (!properties[i][1]) {
-        properties[i][1] = properties[i][0];
-      }
-    }
-    ignoreParent = ignoreParent || false;
-    return function(model, excludes, includes) {
-      const style = {};
-      for (let i = 0; i < properties.length; i++) {
-        const propName = properties[i][1];
-        if (excludes && indexOf(excludes, propName) >= 0 || includes && indexOf(includes, propName) < 0) {
-          continue;
-        }
-        const val = model.getShallow(propName, ignoreParent);
-        if (val != null) {
-          style[properties[i][0]] = val;
-        }
-      }
-      return style;
-    };
-  }
-
-  // src/model/mixin/areaStyle.ts
-  var AREA_STYLE_KEY_MAP = [
-    ["fill", "color"],
-    ["shadowBlur"],
-    ["shadowOffsetX"],
-    ["shadowOffsetY"],
-    ["opacity"],
-    ["shadowColor"]
-    // Option decal is in `DecalObject` but style.decal is in `PatternObject`.
-    // So do not transfer decal directly.
-  ];
-  var getAreaStyle = makeStyleMapper(AREA_STYLE_KEY_MAP);
-  var AreaStyleMixin = class {
-    getAreaStyle(excludes, includes) {
-      return getAreaStyle(this, excludes, includes);
-    }
-  };
 
   // ../zrender/src/graphic/Image.ts
   var DEFAULT_IMAGE_STYLE = defaults({
@@ -12668,7 +11438,7 @@ var echarts = (() => {
   }
 
   // ../zrender/src/graphic/helper/subPixelOptimize.ts
-  var round2 = Math.round;
+  var round = Math.round;
   function subPixelOptimizeLine(outputShape, inputShape, style) {
     if (!inputShape) {
       return;
@@ -12685,10 +11455,10 @@ var echarts = (() => {
     if (!lineWidth) {
       return outputShape;
     }
-    if (round2(x1 * 2) === round2(x2 * 2)) {
+    if (round(x1 * 2) === round(x2 * 2)) {
       outputShape.x1 = outputShape.x2 = subPixelOptimize(x1, lineWidth, true);
     }
-    if (round2(y1 * 2) === round2(y2 * 2)) {
+    if (round(y1 * 2) === round(y2 * 2)) {
       outputShape.y1 = outputShape.y2 = subPixelOptimize(y1, lineWidth, true);
     }
     return outputShape;
@@ -12725,8 +11495,8 @@ var echarts = (() => {
     if (!lineWidth) {
       return position2;
     }
-    const doubledPosition = round2(position2 * 2);
-    return (doubledPosition + round2(lineWidth)) % 2 === 0 ? doubledPosition / 2 : (doubledPosition + (positiveOrNegative ? 1 : -1)) / 2;
+    const doubledPosition = round(position2 * 2);
+    return (doubledPosition + round(lineWidth)) % 2 === 0 ? doubledPosition / 2 : (doubledPosition + (positiveOrNegative ? 1 : -1)) / 2;
   }
 
   // ../zrender/src/graphic/shape/Rect.ts
@@ -13376,6 +12146,1501 @@ var echarts = (() => {
   }
   var Text_default = ZRText;
 
+  // src/util/number.ts
+  var RADIAN_EPSILON = 1e-4;
+  var TO_FIXED_SUPPORTED_PRECISION_MAX = 20;
+  var DEFAULT_PRECISION_FOR_ROUNDING_ERROR = 14;
+  function _trim(str) {
+    return str.replace(/^\s+|\s+$/g, "");
+  }
+  var mathMin4 = Math.min;
+  var mathMax4 = Math.max;
+  var mathAbs3 = Math.abs;
+  var mathRound2 = Math.round;
+  var mathFloor = Math.floor;
+  var mathCeil = Math.ceil;
+  var mathPow2 = Math.pow;
+  var mathLog = Math.log;
+  var mathLN10 = Math.LN10;
+  var mathPI = Math.PI;
+  var mathRandom = Math.random;
+  function linearMap(val, domain, range, clamp) {
+    const d0 = domain[0];
+    const d1 = domain[1];
+    const r0 = range[0];
+    const r1 = range[1];
+    const subDomain = d1 - d0;
+    const subRange = r1 - r0;
+    if (subDomain === 0) {
+      return subRange === 0 ? r0 : (r0 + r1) / 2;
+    }
+    if (clamp) {
+      if (subDomain > 0) {
+        if (val <= d0) {
+          return r0;
+        } else if (val >= d1) {
+          return r1;
+        }
+      } else {
+        if (val >= d0) {
+          return r0;
+        } else if (val <= d1) {
+          return r1;
+        }
+      }
+    } else {
+      if (val === d0) {
+        return r0;
+      }
+      if (val === d1) {
+        return r1;
+      }
+    }
+    return (val - d0) / subDomain * subRange + r0;
+  }
+  var parsePercent2 = parsePositionOption;
+  function parsePositionOption(option, percentBase, percentOffset) {
+    switch (option) {
+      case "center":
+      case "middle":
+        option = "50%";
+        break;
+      case "left":
+      case "top":
+        option = "0%";
+        break;
+      case "right":
+      case "bottom":
+        option = "100%";
+        break;
+    }
+    return parsePositionSizeOption(option, percentBase, percentOffset);
+  }
+  function parsePositionSizeOption(option, percentBase, percentOffset) {
+    if (isString(option)) {
+      if (isOptionStringPercent(option)) {
+        return parseFloat(option) / 100 * percentBase + (percentOffset || 0);
+      }
+      return parseFloat(option);
+    }
+    return option == null ? NaN : +option;
+  }
+  function isPositionSizeOptionPercent(option) {
+    return isString(option) && isOptionStringPercent(option);
+  }
+  function isOptionStringPercent(option) {
+    return !!_trim(option).match(/%$/);
+  }
+  function round2(x, precision, returnStr) {
+    if (false) {
+      assert(precision != null);
+    }
+    if (isNaN(precision)) {
+      return returnStr ? "" + x : +x;
+    }
+    precision = mathMin4(mathMax4(0, precision), TO_FIXED_SUPPORTED_PRECISION_MAX);
+    x = (+x).toFixed(precision);
+    return returnStr ? x : +x;
+  }
+  function roundLegacy(x, precision, returnStr) {
+    if (precision == null) {
+      precision = 10;
+    }
+    return round2(x, precision, returnStr);
+  }
+  function asc(arr) {
+    arr.sort(function(a, b) {
+      return a - b;
+    });
+    return arr;
+  }
+  function getPrecision(val) {
+    val = +val;
+    if (isNaN(val)) {
+      return 0;
+    }
+    if (val > 1e-14) {
+      let e2 = 1;
+      for (let i = 0; i < 15; i++, e2 *= 10) {
+        if (mathRound2(val * e2) / e2 === val) {
+          return i;
+        }
+      }
+    }
+    return getPrecisionSafe(val);
+  }
+  function getPrecisionSafe(val) {
+    const str = val.toString().toLowerCase();
+    const eIndex = str.indexOf("e");
+    const exp = eIndex > 0 ? +str.slice(eIndex + 1) : 0;
+    const significandPartLen = eIndex > 0 ? eIndex : str.length;
+    const dotIndex = str.indexOf(".");
+    const decimalPartLen = dotIndex < 0 ? 0 : significandPartLen - 1 - dotIndex;
+    return mathMax4(0, decimalPartLen - exp);
+  }
+  function getPixelPrecision(dataExtent, pixelExtent) {
+    const dataQuantity = mathFloor(mathLog(dataExtent[1] - dataExtent[0]) / mathLN10);
+    const sizeQuantity = mathRound2(mathLog(mathAbs3(pixelExtent[1] - pixelExtent[0])) / mathLN10);
+    const precision = mathMin4(mathMax4(-dataQuantity + sizeQuantity, 0), TO_FIXED_SUPPORTED_PRECISION_MAX);
+    return !isFinite(precision) ? TO_FIXED_SUPPORTED_PRECISION_MAX : precision;
+  }
+  function getAcceptableTickPrecision(dataExtent, pxSpan, pxDiffAcceptable) {
+    const dataSpan = mathAbs3(dataExtent[1] - dataExtent[0]);
+    if (!isFinite(dataSpan) || dataSpan === 0) {
+      return NaN;
+    }
+    const dataExp2 = mathLog(2 * mathAbs3(pxDiffAcceptable || 1) * mathAbs3(dataSpan)) / mathLN10;
+    const pxExp = mathLog(mathAbs3(pxSpan)) / mathLN10;
+    let precision = mathMax4(0, mathCeil(-dataExp2 + pxExp));
+    if (!isFinite(precision)) {
+      precision = NaN;
+    }
+    return precision;
+  }
+  function getPercentWithPrecision(valueList, idx, precision) {
+    if (!valueList[idx]) {
+      return 0;
+    }
+    const seats = getPercentSeats(valueList, precision);
+    return seats[idx] || 0;
+  }
+  function getPercentSeats(valueList, precision) {
+    const sum2 = reduce(valueList, function(acc, val) {
+      return acc + (isNaN(val) ? 0 : val);
+    }, 0);
+    if (sum2 === 0) {
+      return [];
+    }
+    const digits = mathPow2(10, precision);
+    const votesPerQuota = map(valueList, function(val) {
+      return (isNaN(val) ? 0 : val) / sum2 * digits * 100;
+    });
+    const targetSeats = digits * 100;
+    const seats = map(votesPerQuota, function(votes) {
+      return mathFloor(votes);
+    });
+    let currentSum = reduce(seats, function(acc, val) {
+      return acc + val;
+    }, 0);
+    const remainder = map(votesPerQuota, function(votes, idx) {
+      return votes - seats[idx];
+    });
+    while (currentSum < targetSeats) {
+      let max3 = Number.NEGATIVE_INFINITY;
+      let maxId = null;
+      for (let i = 0, len2 = remainder.length; i < len2; ++i) {
+        if (remainder[i] > max3) {
+          max3 = remainder[i];
+          maxId = i;
+        }
+      }
+      ++seats[maxId];
+      remainder[maxId] = 0;
+      ++currentSum;
+    }
+    return map(seats, function(seat) {
+      return seat / digits;
+    });
+  }
+  function addSafe(val0, val1) {
+    const maxPrecision = mathMax4(getPrecision(val0), getPrecision(val1));
+    const sum2 = val0 + val1;
+    return maxPrecision > TO_FIXED_SUPPORTED_PRECISION_MAX ? sum2 : round2(sum2, maxPrecision);
+  }
+  var MAX_SAFE_INTEGER2 = mathPow2(2, 53) - 1;
+  function remRadian(radian) {
+    const pi2 = mathPI * 2;
+    return (radian % pi2 + pi2) % pi2;
+  }
+  function isRadianAroundZero(val) {
+    return val > -RADIAN_EPSILON && val < RADIAN_EPSILON;
+  }
+  var TIME_REG = /^(?:(\d{4})(?:[-\/](\d{1,2})(?:[-\/](\d{1,2})(?:[T ](\d{1,2})(?::(\d{1,2})(?::(\d{1,2})(?:[.,](\d+))?)?)?(Z|[\+\-]\d\d:?\d\d)?)?)?)?)?$/;
+  function parseDate(value) {
+    if (value instanceof Date) {
+      return value;
+    } else if (isString(value)) {
+      const match = TIME_REG.exec(value);
+      if (!match) {
+        return /* @__PURE__ */ new Date(NaN);
+      }
+      if (!match[8]) {
+        return new Date(
+          +match[1],
+          +(match[2] || 1) - 1,
+          +match[3] || 1,
+          +match[4] || 0,
+          +(match[5] || 0),
+          +match[6] || 0,
+          match[7] ? +match[7].substring(0, 3) : 0
+        );
+      } else {
+        let hour = +match[4] || 0;
+        if (match[8].toUpperCase() !== "Z") {
+          hour -= +match[8].slice(0, 3);
+        }
+        return new Date(Date.UTC(
+          +match[1],
+          +(match[2] || 1) - 1,
+          +match[3] || 1,
+          hour,
+          +(match[5] || 0),
+          +match[6] || 0,
+          match[7] ? +match[7].substring(0, 3) : 0
+        ));
+      }
+    } else if (value == null) {
+      return /* @__PURE__ */ new Date(NaN);
+    }
+    return new Date(mathRound2(value));
+  }
+  function quantity(val) {
+    return mathPow2(10, quantityExponent(val));
+  }
+  function quantityExponent(val) {
+    if (val === 0) {
+      return 0;
+    }
+    let exp = mathFloor(mathLog(val) / mathLN10);
+    if (val / mathPow2(10, exp) >= 10) {
+      exp++;
+    }
+    return exp;
+  }
+  var NICE_MODE_MIN = 2;
+  function nice(val, mode) {
+    const exponent = quantityExponent(val);
+    const exp10 = mathPow2(10, exponent);
+    const f = val / exp10;
+    let nf;
+    if (mode === NICE_MODE_MIN) {
+      nf = 1;
+    } else if (mode) {
+      if (f < 1.5) {
+        nf = 1;
+      } else if (f < 2.5) {
+        nf = 2;
+      } else if (f < 4) {
+        nf = 3;
+      } else if (f < 7) {
+        nf = 5;
+      } else {
+        nf = 10;
+      }
+    } else {
+      if (f < 1) {
+        nf = 1;
+      } else if (f < 2) {
+        nf = 2;
+      } else if (f < 3) {
+        nf = 3;
+      } else if (f < 5) {
+        nf = 5;
+      } else {
+        nf = 10;
+      }
+    }
+    val = nf * exp10;
+    return round2(val, -exponent);
+  }
+  function quantile(ascArr, p) {
+    const H = (ascArr.length - 1) * p + 1;
+    const h = mathFloor(H);
+    const v = +ascArr[h - 1];
+    const e2 = H - h;
+    return e2 ? v + e2 * (ascArr[h] - v) : v;
+  }
+  function reformIntervals(list) {
+    list.sort(function(a, b) {
+      return littleThan2(a, b, 0) ? -1 : 1;
+    });
+    let curr = -Infinity;
+    let currClose = 1;
+    for (let i = 0; i < list.length; ) {
+      const interval = list[i].interval;
+      const close = list[i].close;
+      for (let lg = 0; lg < 2; lg++) {
+        if (interval[lg] <= curr) {
+          interval[lg] = curr;
+          close[lg] = !lg ? 1 - currClose : 1;
+        }
+        curr = interval[lg];
+        currClose = close[lg];
+      }
+      if (interval[0] === interval[1] && close[0] * close[1] !== 1) {
+        list.splice(i, 1);
+      } else {
+        i++;
+      }
+    }
+    return list;
+    function littleThan2(a, b, lg) {
+      return a.interval[lg] < b.interval[lg] || a.interval[lg] === b.interval[lg] && (a.close[lg] - b.close[lg] === (!lg ? 1 : -1) || !lg && littleThan2(a, b, 1));
+    }
+  }
+  function numericToNumber(val) {
+    const valFloat = parseFloat(val);
+    return valFloat == val && (valFloat !== 0 || !isString(val) || val.indexOf("x") <= 0) ? valFloat : NaN;
+  }
+  function isNumeric(val) {
+    return !isNaN(numericToNumber(val));
+  }
+  function getRandomIdBase() {
+    return mathRound2(mathRandom() * 9);
+  }
+  function getGreatestCommonDividor(a, b) {
+    if (b === 0) {
+      return a;
+    }
+    return getGreatestCommonDividor(b, a % b);
+  }
+  function getLeastCommonMultiple(a, b) {
+    if (a == null) {
+      return b;
+    }
+    if (b == null) {
+      return a;
+    }
+    return a * b / getGreatestCommonDividor(a, b);
+  }
+  function isNullableNumberFinite(val) {
+    return val != null && isFinite(val);
+  }
+
+  // src/util/log.ts
+  var ECHARTS_PREFIX = "[ECharts] ";
+  var storedLogs = {};
+  var hasConsole = typeof console !== "undefined" && console.warn && console.log;
+  function outputLog(type, str, onlyOnce) {
+    if (hasConsole) {
+      if (onlyOnce) {
+        if (storedLogs[str]) {
+          return;
+        }
+        storedLogs[str] = true;
+      }
+      console[type](ECHARTS_PREFIX + str);
+    }
+  }
+  function warn(str, onlyOnce) {
+    outputLog("warn", str, onlyOnce);
+  }
+  function error(str, onlyOnce) {
+    outputLog("error", str, onlyOnce);
+  }
+  function deprecateLog(str) {
+    if (false) {
+      outputLog("warn", "DEPRECATED: " + str, true);
+    }
+  }
+  function throwError(msg) {
+    throw new Error(msg);
+  }
+
+  // src/util/model.ts
+  function interpolateNumber2(p0, p1, percent) {
+    return (p1 - p0) * percent + p0;
+  }
+  var DUMMY_COMPONENT_NAME_PREFIX = "series\0";
+  var INTERNAL_COMPONENT_ID_PREFIX = "\0_ec_\0";
+  function normalizeToArray(value) {
+    return value instanceof Array ? value : value == null ? [] : [value];
+  }
+  function defaultEmphasis(opt, key, subOpts) {
+    if (opt) {
+      opt[key] = opt[key] || {};
+      opt.emphasis = opt.emphasis || {};
+      opt.emphasis[key] = opt.emphasis[key] || {};
+      for (let i = 0, len2 = subOpts.length; i < len2; i++) {
+        const subOptName = subOpts[i];
+        if (!opt.emphasis[key].hasOwnProperty(subOptName) && opt[key].hasOwnProperty(subOptName)) {
+          opt.emphasis[key][subOptName] = opt[key][subOptName];
+        }
+      }
+    }
+  }
+  var TEXT_STYLE_OPTIONS = [
+    "fontStyle",
+    "fontWeight",
+    "fontSize",
+    "fontFamily",
+    "rich",
+    "tag",
+    "color",
+    "textBorderColor",
+    "textBorderWidth",
+    "width",
+    "height",
+    "lineHeight",
+    "align",
+    "verticalAlign",
+    "baseline",
+    "shadowColor",
+    "shadowBlur",
+    "shadowOffsetX",
+    "shadowOffsetY",
+    "textShadowColor",
+    "textShadowBlur",
+    "textShadowOffsetX",
+    "textShadowOffsetY",
+    "backgroundColor",
+    "borderColor",
+    "borderWidth",
+    "borderRadius",
+    "padding"
+  ];
+  function getDataItemValue(dataItem) {
+    return isObject(dataItem) && !isArray(dataItem) && !(dataItem instanceof Date) ? dataItem.value : dataItem;
+  }
+  function isDataItemOption(dataItem) {
+    return isObject(dataItem) && !(dataItem instanceof Array);
+  }
+  function mappingToExists(existings, newCmptOptions, mode) {
+    const isNormalMergeMode = mode === "normalMerge";
+    const isReplaceMergeMode = mode === "replaceMerge";
+    const isReplaceAllMode = mode === "replaceAll";
+    existings = existings || [];
+    newCmptOptions = (newCmptOptions || []).slice();
+    const existingIdIdxMap = createHashMap();
+    each(newCmptOptions, function(cmptOption, index) {
+      if (!isObject(cmptOption)) {
+        newCmptOptions[index] = null;
+        return;
+      }
+      if (false) {
+        if (cmptOption.id != null && !isValidIdOrName(cmptOption.id)) {
+          warnInvalidateIdOrName(cmptOption.id);
+        }
+        if (cmptOption.name != null && !isValidIdOrName(cmptOption.name)) {
+          warnInvalidateIdOrName(cmptOption.name);
+        }
+      }
+    });
+    const result = prepareResult(existings, existingIdIdxMap, mode);
+    if (isNormalMergeMode || isReplaceMergeMode) {
+      mappingById(result, existings, existingIdIdxMap, newCmptOptions);
+    }
+    if (isNormalMergeMode) {
+      mappingByName(result, newCmptOptions);
+    }
+    if (isNormalMergeMode || isReplaceMergeMode) {
+      mappingByIndex(result, newCmptOptions, isReplaceMergeMode);
+    } else if (isReplaceAllMode) {
+      mappingInReplaceAllMode(result, newCmptOptions);
+    }
+    makeIdAndName(result);
+    return result;
+  }
+  function prepareResult(existings, existingIdIdxMap, mode) {
+    const result = [];
+    if (mode === "replaceAll") {
+      return result;
+    }
+    for (let index = 0; index < existings.length; index++) {
+      const existing = existings[index];
+      if (existing && existing.id != null) {
+        existingIdIdxMap.set(existing.id, index);
+      }
+      result.push({
+        existing: mode === "replaceMerge" || isComponentIdInternal(existing) ? null : existing,
+        newOption: null,
+        keyInfo: null,
+        brandNew: null
+      });
+    }
+    return result;
+  }
+  function mappingById(result, existings, existingIdIdxMap, newCmptOptions) {
+    each(newCmptOptions, function(cmptOption, index) {
+      if (!cmptOption || cmptOption.id == null) {
+        return;
+      }
+      const optionId = makeComparableKey(cmptOption.id);
+      const existingIdx = existingIdIdxMap.get(optionId);
+      if (existingIdx != null) {
+        const resultItem = result[existingIdx];
+        assert(
+          !resultItem.newOption,
+          'Duplicated option on id "' + optionId + '".'
+        );
+        resultItem.newOption = cmptOption;
+        resultItem.existing = existings[existingIdx];
+        newCmptOptions[index] = null;
+      }
+    });
+  }
+  function mappingByName(result, newCmptOptions) {
+    each(newCmptOptions, function(cmptOption, index) {
+      if (!cmptOption || cmptOption.name == null) {
+        return;
+      }
+      for (let i = 0; i < result.length; i++) {
+        const existing = result[i].existing;
+        if (!result[i].newOption && existing && (existing.id == null || cmptOption.id == null) && !isComponentIdInternal(cmptOption) && !isComponentIdInternal(existing) && keyExistAndEqual("name", existing, cmptOption)) {
+          result[i].newOption = cmptOption;
+          newCmptOptions[index] = null;
+          return;
+        }
+      }
+    });
+  }
+  function mappingByIndex(result, newCmptOptions, brandNew) {
+    each(newCmptOptions, function(cmptOption) {
+      if (!cmptOption) {
+        return;
+      }
+      let resultItem;
+      let nextIdx = 0;
+      while (
+        // Be `!resultItem` only when `nextIdx >= result.length`.
+        (resultItem = result[nextIdx]) && (resultItem.newOption || isComponentIdInternal(resultItem.existing) || // In mode "replaceMerge", here no not-mapped-non-internal-existing.
+        resultItem.existing && cmptOption.id != null && !keyExistAndEqual("id", cmptOption, resultItem.existing))
+      ) {
+        nextIdx++;
+      }
+      if (resultItem) {
+        resultItem.newOption = cmptOption;
+        resultItem.brandNew = brandNew;
+      } else {
+        result.push({
+          newOption: cmptOption,
+          brandNew,
+          existing: null,
+          keyInfo: null
+        });
+      }
+      nextIdx++;
+    });
+  }
+  function mappingInReplaceAllMode(result, newCmptOptions) {
+    each(newCmptOptions, function(cmptOption) {
+      result.push({
+        newOption: cmptOption,
+        brandNew: true,
+        existing: null,
+        keyInfo: null
+      });
+    });
+  }
+  function makeIdAndName(mapResult) {
+    const idMap = createHashMap();
+    each(mapResult, function(item) {
+      const existing = item.existing;
+      existing && idMap.set(existing.id, item);
+    });
+    each(mapResult, function(item) {
+      const opt = item.newOption;
+      assert(
+        !opt || opt.id == null || !idMap.get(opt.id) || idMap.get(opt.id) === item,
+        "id duplicates: " + (opt && opt.id)
+      );
+      opt && opt.id != null && idMap.set(opt.id, item);
+      !item.keyInfo && (item.keyInfo = {});
+    });
+    each(mapResult, function(item, index) {
+      const existing = item.existing;
+      const opt = item.newOption;
+      const keyInfo = item.keyInfo;
+      if (!isObject(opt)) {
+        return;
+      }
+      keyInfo.name = opt.name != null ? makeComparableKey(opt.name) : existing ? existing.name : DUMMY_COMPONENT_NAME_PREFIX + index;
+      if (existing) {
+        keyInfo.id = makeComparableKey(existing.id);
+      } else if (opt.id != null) {
+        keyInfo.id = makeComparableKey(opt.id);
+      } else {
+        let idNum = 0;
+        do {
+          keyInfo.id = "\0" + keyInfo.name + "\0" + idNum++;
+        } while (idMap.get(keyInfo.id));
+      }
+      idMap.set(keyInfo.id, item);
+    });
+  }
+  function keyExistAndEqual(attr, obj1, obj2) {
+    const key1 = convertOptionIdName(obj1[attr], null);
+    const key2 = convertOptionIdName(obj2[attr], null);
+    return key1 != null && key2 != null && key1 === key2;
+  }
+  function makeComparableKey(val) {
+    if (false) {
+      if (val == null) {
+        throw new Error();
+      }
+    }
+    return convertOptionIdName(val, "");
+  }
+  function convertOptionIdName(idOrName, defaultValue) {
+    if (idOrName == null) {
+      return defaultValue;
+    }
+    return isString(idOrName) ? idOrName : isNumber(idOrName) || isStringSafe(idOrName) ? idOrName + "" : defaultValue;
+  }
+  function convertOptionIdNameLoose(idOrName) {
+    return idOrName == null ? idOrName : idOrName + "";
+  }
+  function isNameSpecified(componentModel) {
+    const name = componentModel.name;
+    return !!(name && name.indexOf(DUMMY_COMPONENT_NAME_PREFIX));
+  }
+  function isComponentIdInternal(cmptOption) {
+    return cmptOption && cmptOption.id != null && makeComparableKey(cmptOption.id).indexOf(INTERNAL_COMPONENT_ID_PREFIX) === 0;
+  }
+  function makeInternalComponentId(idSuffix) {
+    return INTERNAL_COMPONENT_ID_PREFIX + idSuffix;
+  }
+  function setComponentTypeToKeyInfo(mappingResult, mainType, componentModelCtor) {
+    each(mappingResult, function(item) {
+      const newOption = item.newOption;
+      if (isObject(newOption)) {
+        item.keyInfo.mainType = mainType;
+        item.keyInfo.subType = determineSubType(mainType, newOption, item.existing, componentModelCtor);
+      }
+    });
+  }
+  function determineSubType(mainType, newCmptOption, existComponent, componentModelCtor) {
+    const subType = newCmptOption.type ? newCmptOption.type : existComponent ? existComponent.subType : componentModelCtor.determineSubType(mainType, newCmptOption);
+    return subType;
+  }
+  function compressBatches(batchA, batchB) {
+    const mapA = {};
+    const mapB = {};
+    makeMap(batchA || [], mapA);
+    makeMap(batchB || [], mapB, mapA);
+    return [mapToArray(mapA), mapToArray(mapB)];
+    function makeMap(sourceBatch, map3, otherMap) {
+      for (let i = 0, len2 = sourceBatch.length; i < len2; i++) {
+        const seriesId = convertOptionIdName(sourceBatch[i].seriesId, null);
+        if (seriesId == null) {
+          return;
+        }
+        const dataIndices = normalizeToArray(sourceBatch[i].dataIndex);
+        const otherDataIndices = otherMap && otherMap[seriesId];
+        for (let j = 0, lenj = dataIndices.length; j < lenj; j++) {
+          const dataIndex = dataIndices[j];
+          if (otherDataIndices && otherDataIndices[dataIndex]) {
+            otherDataIndices[dataIndex] = null;
+          } else {
+            (map3[seriesId] || (map3[seriesId] = {}))[dataIndex] = 1;
+          }
+        }
+      }
+    }
+    function mapToArray(map3, isData) {
+      const result = [];
+      for (const i in map3) {
+        if (map3.hasOwnProperty(i) && map3[i] != null) {
+          if (isData) {
+            result.push(+i);
+          } else {
+            const dataIndices = mapToArray(map3[i], true);
+            dataIndices.length && result.push({ seriesId: i, dataIndex: dataIndices });
+          }
+        }
+      }
+      return result;
+    }
+  }
+  function queryDataIndex(data, payload) {
+    if (payload.dataIndexInside != null) {
+      return payload.dataIndexInside;
+    } else if (payload.dataIndex != null) {
+      return isArray(payload.dataIndex) ? map(payload.dataIndex, function(value) {
+        return data.indexOfRawIndex(value);
+      }) : data.indexOfRawIndex(payload.dataIndex);
+    } else if (payload.name != null) {
+      return isArray(payload.name) ? map(payload.name, function(value) {
+        return data.indexOfName(value);
+      }) : data.indexOfName(payload.name);
+    }
+  }
+  function makeInner() {
+    const key = "__ec_inner_" + innerUniqueIndex++;
+    return function(hostObj) {
+      return hostObj[key] || (hostObj[key] = {});
+    };
+  }
+  var innerUniqueIndex = getRandomIdBase();
+  function parseFinder(ecModel, finderInput, opt) {
+    const { mainTypeSpecified, queryOptionMap, others } = preParseFinder(finderInput, opt);
+    const result = others;
+    const defaultMainType = opt ? opt.defaultMainType : null;
+    if (!mainTypeSpecified && defaultMainType) {
+      queryOptionMap.set(defaultMainType, {});
+    }
+    queryOptionMap.each(function(queryOption, mainType) {
+      const queryResult = queryReferringComponents(
+        ecModel,
+        mainType,
+        queryOption,
+        {
+          useDefault: defaultMainType === mainType,
+          enableAll: opt && opt.enableAll != null ? opt.enableAll : true,
+          enableNone: opt && opt.enableNone != null ? opt.enableNone : true
+        }
+      );
+      result[mainType + "Models"] = queryResult.models;
+      result[mainType + "Model"] = queryResult.models[0];
+    });
+    return result;
+  }
+  function preParseFinder(finderInput, opt) {
+    let finder;
+    if (isString(finderInput)) {
+      const obj = {};
+      obj[finderInput + "Index"] = 0;
+      finder = obj;
+    } else {
+      finder = finderInput;
+    }
+    const queryOptionMap = createHashMap();
+    const others = {};
+    let mainTypeSpecified = false;
+    each(finder, function(value, key) {
+      if (key === "dataIndex" || key === "dataIndexInside") {
+        others[key] = value;
+        return;
+      }
+      const parsedKey = key.match(/^(\w+)(Index|Id|Name)$/) || [];
+      const mainType = parsedKey[1];
+      const queryType = (parsedKey[2] || "").toLowerCase();
+      if (!mainType || !queryType || opt && opt.includeMainTypes && indexOf(opt.includeMainTypes, mainType) < 0) {
+        return;
+      }
+      mainTypeSpecified = mainTypeSpecified || !!mainType;
+      const queryOption = queryOptionMap.get(mainType) || queryOptionMap.set(mainType, {});
+      queryOption[queryType] = value;
+    });
+    return { mainTypeSpecified, queryOptionMap, others };
+  }
+  var SINGLE_REFERRING = { useDefault: true, enableAll: false, enableNone: false };
+  var MULTIPLE_REFERRING = { useDefault: false, enableAll: true, enableNone: true };
+  function queryReferringComponents(ecModel, mainType, userOption, opt) {
+    opt = opt || SINGLE_REFERRING;
+    let indexOption = userOption.index;
+    let idOption = userOption.id;
+    let nameOption = userOption.name;
+    const result = {
+      models: null,
+      specified: indexOption != null || idOption != null || nameOption != null
+    };
+    if (!result.specified) {
+      let firstCmpt;
+      result.models = opt.useDefault && (firstCmpt = ecModel.getComponent(mainType)) ? [firstCmpt] : [];
+      return result;
+    }
+    if (indexOption === "none" || indexOption === false) {
+      if (opt.enableNone) {
+        result.models = [];
+        return result;
+      } else {
+        if (false) {
+          error('`"none"` or `false` is not a valid value on index option.');
+        }
+        indexOption = -1;
+      }
+    }
+    if (indexOption === "all") {
+      if (opt.enableAll) {
+        indexOption = idOption = nameOption = null;
+      } else {
+        if (false) {
+          error('`"all"` is not a valid value on index option.');
+        }
+        indexOption = -1;
+      }
+    }
+    result.models = ecModel.queryComponents({
+      mainType,
+      index: indexOption,
+      id: idOption,
+      name: nameOption
+    });
+    return result;
+  }
+  function makeQueryConditionKindA(payload, mainType, subType) {
+    if (false) {
+      assert(mainType);
+    }
+    const query = {};
+    query[mainType + "Id"] = payload[mainType + "Id"];
+    query[mainType + "Index"] = payload[mainType + "Index"];
+    query[mainType + "Name"] = payload[mainType + "Name"];
+    const condition = { mainType, query };
+    subType && (condition.subType = subType);
+    return condition;
+  }
+  function setAttribute(dom, key, value) {
+    dom.setAttribute ? dom.setAttribute(key, value) : dom[key] = value;
+  }
+  function getAttribute(dom, key) {
+    return dom.getAttribute ? dom.getAttribute(key) : dom[key];
+  }
+  function getTooltipRenderMode(renderModeOption) {
+    if (renderModeOption === "auto") {
+      return env_default.domSupported ? "html" : "richText";
+    } else {
+      return renderModeOption || "html";
+    }
+  }
+  function groupData(array, getKey2) {
+    const buckets = createHashMap();
+    const keys2 = [];
+    each(array, function(item) {
+      const key = getKey2(item);
+      (buckets.get(key) || (keys2.push(key), buckets.set(key, []))).push(item);
+    });
+    return {
+      keys: keys2,
+      buckets
+    };
+  }
+  function interpolateRawValues(data, precision, sourceValue, targetValue, percent) {
+    const isAutoPrecision = precision == null || precision === "auto";
+    if (targetValue == null) {
+      return targetValue;
+    }
+    if (isNumber(targetValue)) {
+      const value = interpolateNumber2(
+        sourceValue || 0,
+        targetValue,
+        percent
+      );
+      return round2(
+        value,
+        isAutoPrecision ? Math.max(
+          getPrecision(sourceValue || 0),
+          getPrecision(targetValue)
+        ) : precision
+      );
+    } else if (isString(targetValue)) {
+      return percent < 1 ? sourceValue : targetValue;
+    } else {
+      const interpolated = [];
+      const leftArr = sourceValue;
+      const rightArr = targetValue;
+      const length2 = Math.max(leftArr ? leftArr.length : 0, rightArr.length);
+      for (let i = 0; i < length2; ++i) {
+        const info = data.getDimensionInfo(i);
+        if (info && info.type === "ordinal") {
+          interpolated[i] = (percent < 1 && leftArr ? leftArr : rightArr)[i];
+        } else {
+          const leftVal = leftArr && leftArr[i] ? leftArr[i] : 0;
+          const rightVal = rightArr[i];
+          const value = interpolateNumber2(leftVal, rightVal, percent);
+          interpolated[i] = round2(
+            value,
+            isAutoPrecision ? Math.max(
+              getPrecision(leftVal),
+              getPrecision(rightVal)
+            ) : precision
+          );
+        }
+      }
+      return interpolated;
+    }
+  }
+  var ListIterator = class {
+    /**
+     * The loop condition is `idx < end` if `step > 0`;
+     * The loop condition is `idx >= end` if `step < 0`.
+     *
+     * @param end By default `list.length` if `step > 0`; `0` if `step < 0`.
+     * @param step By default `1`.
+     */
+    reset(list, start2, end2, step) {
+      this._list = list;
+      this._step = step = step || 1;
+      this._idx = start2;
+      this._end = end2 != null ? end2 : step > 0 ? list.length : 0;
+      this.item = null;
+      this.key = NaN;
+      return this;
+    }
+    next() {
+      if (this._step > 0 ? this._idx < this._end : this._idx >= this._end) {
+        this.item = this._list[this._idx];
+        this.key = this._idx = this._idx + this._step;
+        return true;
+      }
+      return false;
+    }
+  };
+  function clearTmpModel(model) {
+    model.option = model.parentModel = model.ecModel = null;
+  }
+  function initExtentForUnion() {
+    return [Infinity, -Infinity];
+  }
+  function unionExtentFromNumber(extent, val) {
+    if (isValidNumberForExtent(val)) {
+      val < extent[0] && (extent[0] = val);
+      val > extent[1] && (extent[1] = val);
+    }
+  }
+  function unionExtentStartFromNumber(extent, val) {
+    if (isValidNumberForExtent(val) && val < extent[0]) {
+      extent[0] = val;
+    }
+  }
+  function unionExtentEndFromNumber(extent, val) {
+    if (isValidNumberForExtent(val) && val > extent[1]) {
+      extent[1] = val;
+    }
+  }
+  function unionExtentFromExtent(tarExtent, srcExtent) {
+    if (isValidBoundsForExtent(srcExtent[0], srcExtent[1])) {
+      srcExtent[0] < tarExtent[0] && (tarExtent[0] = srcExtent[0]);
+      srcExtent[1] > tarExtent[1] && (tarExtent[1] = srcExtent[1]);
+    }
+  }
+  function isValidNumberForExtent(val) {
+    return val != null && isFinite(val);
+  }
+  function isValidBoundsForExtent(start2, end2) {
+    return isValidNumberForExtent(start2) && isValidNumberForExtent(end2) && start2 <= end2;
+  }
+  function extentHasValue(extent) {
+    const span = extent[1] - extent[0];
+    return isFinite(span) && span >= 0;
+  }
+  function ensureExtentAscSimply(extent) {
+    if (isValidBoundsForExtent(extent[0], extent[1]) && extent[0] > extent[1]) {
+      extent[0] = extent[1];
+    }
+  }
+  function makeCallOnlyOnce() {
+    const hiddenKey = "__ec_once_" + onceUniqueIndex++;
+    return function(hostObj, cb) {
+      if (false) {
+        assert(hostObj);
+      }
+      if (!hasOwn(hostObj, hiddenKey)) {
+        hostObj[hiddenKey] = 1;
+        cb();
+      }
+    };
+  }
+  var onceUniqueIndex = getRandomIdBase();
+  function removeDuplicates(arr, getKey2, resolve) {
+    const dupMap = createHashMap();
+    let writeIdx = 0;
+    each(arr, function(item) {
+      const key = getKey2(item);
+      if (false) {
+        assert(isString(key));
+      }
+      const count2 = dupMap.get(key) || 0;
+      if (resolve) {
+        resolve(item, count2);
+      }
+      if (!count2 && !resolve) {
+        arr[writeIdx++] = item;
+      }
+      dupMap.set(key, count2 + 1);
+    });
+    if (!resolve) {
+      arr.length = writeIdx;
+    }
+  }
+  function removeDuplicatesGetKeyFromValueProp(item) {
+    if (false) {
+      assert(item.value != null);
+    }
+    return item.value + "";
+  }
+  function removeDuplicatesGetKeyFromItemItself(item) {
+    if (false) {
+      assert(item != null);
+    }
+    return item + "";
+  }
+  function getIncrementalId(seriesModel, useIncremental) {
+    return retrieve2(useIncremental, true) ? seriesModel.seriesIndex + 2 : 0;
+  }
+  function preparePipelineContext(seriesModel, view, pipeline) {
+    const dataLen = seriesModel.getData().count();
+    return {
+      progressiveRender: pipeline.progressiveEnabled && view.incrementalPrepareRender && dataLen >= pipeline.threshold,
+      large: seriesModel.get("large") && dataLen >= seriesModel.get("largeThreshold"),
+      // TODO: modDataCount should not updated if `appendData`, otherwise cause whole repaint.
+      // see `test/candlestick-large3.html`
+      modDataCount: seriesModel.get("progressiveChunkMode") === "mod" ? seriesModel.getData().count() : null
+    };
+  }
+  function createSimpleOverallStageHandler(seriesType2, overallReset) {
+    return {
+      seriesType: seriesType2,
+      overallReset
+    };
+  }
+  function createSimpleOverallStageHandler2(overallReset) {
+    return {
+      overallReset
+    };
+  }
+
+  // src/label/htmlLabelLayout.ts
+  var labelInfo = makeInner();
+  var active = makeInner();
+  var state = makeInner();
+  function configureHTMLLayout(text, model, params) {
+    if (!model) {
+      if (text.style.html) {
+        labelInfo(text).value = null;
+      }
+      return;
+    }
+    const options = model.get("htmlLayout");
+    if (!options || !model.ecModel) {
+      return;
+    }
+    active(model.ecModel).enabled = true;
+    const score = model.get("htmlPriority") || options && options.priority;
+    const priority = score ? score(params) : 0;
+    labelInfo(text).value = {
+      options,
+      priority: isFinite(priority) ? priority : 0,
+      dataIndex: params.dataIndex,
+      edge: params.dataType === "edge"
+    };
+  }
+  function getHTMLLayoutResult(api) {
+    return api && state(api).result || { moved: 0, hidden: 0 };
+  }
+  function resetHTMLLayout(api) {
+    const current = state(api);
+    if (current.cancel) {
+      current.cancel();
+      current.cancel = null;
+    }
+    const restore = current.restore;
+    if (restore) {
+      for (let i = restore.length - 1; i >= 0; i--) {
+        restore[i]();
+      }
+      current.restore = null;
+    }
+    current.result = null;
+  }
+  function screenBox(el) {
+    const transform2 = el.getComputedTransform();
+    const rect = el.getBoundingRect().clone();
+    if (transform2) {
+      rect.applyTransform(transform2);
+    }
+    return rect;
+  }
+  function spatialIndex(width, height) {
+    const columns = Math.ceil(width / 64) + 1;
+    const cells = [];
+    return (box2, gap, insert) => {
+      const right = box2.x + box2.width;
+      const bottom = box2.y + box2.height;
+      if (!insert && (box2.x < 0 || box2.y < 0 || right > width || bottom > height)) {
+        return "outside";
+      }
+      const lastX = Math.floor(Math.min(width, right + gap) / 64);
+      const lastY = Math.floor(Math.min(height, bottom + gap) / 64);
+      const entry = { box: box2, gap };
+      for (let y = Math.max(0, Math.floor((box2.y - gap) / 64)); y <= lastY; y++) {
+        for (let x = Math.max(0, Math.floor((box2.x - gap) / 64)); x <= lastX; x++) {
+          const key = y * columns + x;
+          const cell = cells[key];
+          if (insert) {
+            (cell || (cells[key] = [])).push(entry);
+          } else if (cell) {
+            for (let i = 0; i < cell.length; i++) {
+              const other = cell[i].box;
+              const distance2 = Math.max(gap, cell[i].gap);
+              if (right + distance2 > other.x && bottom + distance2 > other.y && box2.x < other.x + other.width + distance2 && box2.y < other.y + other.height + distance2) {
+                return cell[i];
+              }
+            }
+          }
+        }
+      }
+      return null;
+    };
+  }
+  var sides = ["current", "top", "bottom", "right", "left"];
+  function findSpace(item, gap, test) {
+    const { host, box: box2, edge, options } = item;
+    const anchor = host && !edge && !host.getTextGuideLine() ? screenBox(host) : box2;
+    const positions = options.candidates || sides;
+    const slide = isFinite(options.maxShift) ? Math.max(0, options.maxShift) : 0;
+    for (let i = 0; i < positions.length; i++) {
+      const side = positions[i];
+      if (side === "current") {
+        if (!test(box2, gap)) {
+          return box2;
+        }
+        continue;
+      }
+      const { width, height } = box2;
+      const rect = {
+        width,
+        height,
+        x: anchor.x + (anchor.width - width) / 2,
+        y: anchor.y + (anchor.height - height) / 2
+      };
+      const axis = side === "top" || side === "bottom" ? "y" : "x";
+      const size = axis === "y" ? "height" : "width";
+      const before = side === "top" || side === "left";
+      const beside = (b, distance2) => {
+        return b[axis] + (before ? -rect[size] - distance2 : b[size] + distance2);
+      };
+      const start2 = rect[axis] = beside(anchor, gap);
+      while (Math.abs(rect[axis] - start2) <= slide) {
+        const hit = test(rect, gap);
+        if (!hit) {
+          return rect;
+        }
+        if (hit === "outside" || !slide) {
+          break;
+        }
+        const next = beside(hit.box, Math.max(gap, hit.gap));
+        if (next === rect[axis]) {
+          break;
+        }
+        rect[axis] = next;
+      }
+    }
+  }
+  function local(el, dx, dy) {
+    const m2 = el && el.getComputedTransform();
+    if (!m2) {
+      return [dx, dy];
+    }
+    const det = m2[0] * m2[3] - m2[1] * m2[2];
+    return Math.abs(det) > 1e-10 ? [(m2[3] * dx - m2[2] * dy) / det, (m2[0] * dy - m2[1] * dx) / det] : null;
+  }
+  function shift(item, dx, dy, restore) {
+    const { host, text } = item;
+    if (!host) {
+      const delta2 = local(text.parent, dx, dy);
+      if (!delta2) {
+        return false;
+      }
+      const { x, y } = text;
+      text.attr({ x: x + delta2[0], y: y + delta2[1] });
+      restore.push(() => text.attr({ x, y }));
+      return true;
+    }
+    const config = host.textConfig || {};
+    const delta = local(config.origin != null && config.rotation != null ? config.local && host : text, dx, dy);
+    if (!delta) {
+      return false;
+    }
+    const offset = config.offset;
+    host.setTextConfig({ offset: [(offset ? offset[0] : 0) + delta[0], (offset ? offset[1] : 0) + delta[1]] });
+    restore.push(() => host.setTextConfig({ offset }));
+    const guide = host.getTextGuideLine();
+    const points4 = guide && guide.shape.points;
+    const move = guide && local(guide, dx, dy);
+    if (points4 && points4.length > 1 && move) {
+      guide.setShape("points", map(points4, (p, i) => i ? [p[0] + move[0], p[1] + move[1]] : p));
+      restore.push(() => guide.setShape("points", points4));
+    }
+    return true;
+  }
+  function hide(el, restore) {
+    if (el && !el.ignore) {
+      el.hide();
+      restore.push(() => el.show());
+    }
+  }
+  function layoutHTMLLabels(ecModel, api) {
+    if (!ecModel.supportsHTMLText || !active(ecModel).enabled) {
+      return;
+    }
+    const current = state(api);
+    const zr = api.getZr();
+    const restore = current.restore = [];
+    const result = { moved: 0, hidden: 0 };
+    current.result = result;
+    const start2 = +/* @__PURE__ */ new Date();
+    const items = [];
+    const index = spatialIndex(api.getWidth(), api.getHeight());
+    ecModel.eachSeries((series) => {
+      api.getViewOfSeriesModel(series).group.traverse((child) => {
+        if (child.ignore) {
+          return true;
+        }
+        const text = child instanceof Text_default ? child : child.getTextContent();
+        if (!text || text.ignore || text.invisible || !text.style.html) {
+          return;
+        }
+        const meta = labelInfo(text).value;
+        const box2 = screenBox(text);
+        if (!(box2.width > 0 && box2.height > 0 && isFinite(box2.x + box2.y + box2.width + box2.height))) {
+          return;
+        }
+        if (!meta || !meta.options.avoidOverlap) {
+          index(box2, 0, true);
+        }
+        if (meta) {
+          if (meta.options.diagnostics && !result.diagnostics) {
+            result.diagnostics = { elapsedMs: 0, placements: [] };
+          }
+          items.push({
+            options: meta.options,
+            priority: meta.priority,
+            dataIndex: meta.dataIndex,
+            edge: meta.edge,
+            box: box2,
+            text,
+            host: text.__hostTarget,
+            componentIndex: series.seriesIndex
+          });
+        }
+      });
+    });
+    if (!items.length) {
+      active(ecModel).enabled = false;
+      return;
+    }
+    items.sort((a, b) => b.priority - a.priority || a.componentIndex - b.componentIndex || a.dataIndex - b.dataIndex);
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const { box: box2, options, dataIndex, componentIndex } = item;
+      let placed = box2;
+      if (options.avoidOverlap) {
+        const gap = isFinite(options.gap) ? Math.max(0, options.gap) : 4;
+        placed = findSpace(item, gap, index);
+        if (placed && (placed.x !== box2.x || placed.y !== box2.y)) {
+          if (shift(item, placed.x - box2.x, placed.y - box2.y, restore)) {
+            result.moved++;
+          } else {
+            placed = null;
+          }
+        }
+        if (!placed && options.overflow === "keep") {
+          placed = box2;
+        }
+        if (placed) {
+          index(placed, gap, true);
+        } else {
+          hide(item.text, restore);
+          hide(item.host && item.host.getTextGuideLine(), restore);
+          result.hidden++;
+        }
+      }
+      if (options.diagnostics) {
+        result.diagnostics.placements.push({ componentIndex, dataIndex, original: box2, placed: placed || null });
+      }
+    }
+    if (result.diagnostics) {
+      result.diagnostics.elapsedMs = +/* @__PURE__ */ new Date() - start2;
+    }
+    if (!zr.animation.isFinished()) {
+      const settle = () => {
+        if (zr.animation.isFinished()) {
+          resetHTMLLayout(api);
+          layoutHTMLLabels(ecModel, api);
+        }
+      };
+      zr.on("rendered", settle);
+      current.cancel = () => zr.off("rendered", settle);
+    }
+  }
+
+  // src/util/clazz.ts
+  var TYPE_DELIMITER = ".";
+  var IS_CONTAINER = "___EC__COMPONENT__CONTAINER___";
+  var IS_EXTENDED_CLASS = "___EC__EXTENDED_CLASS___";
+  function parseClassType(componentType) {
+    const ret = { main: "", sub: "" };
+    if (componentType) {
+      const typeArr = componentType.split(TYPE_DELIMITER);
+      ret.main = typeArr[0] || "";
+      ret.sub = typeArr[1] || "";
+    }
+    return ret;
+  }
+  function checkClassType(componentType) {
+    assert(
+      /^[a-zA-Z0-9_]+([.][a-zA-Z0-9_]+)?$/.test(componentType),
+      'componentType "' + componentType + '" illegal'
+    );
+  }
+  function isExtendedClass(clz) {
+    return !!(clz && clz[IS_EXTENDED_CLASS]);
+  }
+  function enableClassExtend(rootClz, mandatoryMethods) {
+    rootClz.$constructor = rootClz;
+    rootClz.extend = function(proto) {
+      if (false) {
+        each(mandatoryMethods, function(method) {
+          if (!proto[method]) {
+            console.warn(
+              "Method `" + method + "` should be implemented" + (proto.type ? " in " + proto.type : "") + "."
+            );
+          }
+        });
+      }
+      const superClass = this;
+      let ExtendedClass;
+      if (isESClass(superClass)) {
+        ExtendedClass = class extends superClass {
+          constructor() {
+            super(...arguments);
+          }
+        };
+      } else {
+        ExtendedClass = function() {
+          (proto.$constructor || superClass).apply(this, arguments);
+        };
+        inherits(ExtendedClass, this);
+      }
+      extend(ExtendedClass.prototype, proto);
+      ExtendedClass[IS_EXTENDED_CLASS] = true;
+      ExtendedClass.extend = this.extend;
+      ExtendedClass.superCall = superCall;
+      ExtendedClass.superApply = superApply;
+      ExtendedClass.superClass = superClass;
+      return ExtendedClass;
+    };
+  }
+  function isESClass(fn) {
+    return isFunction(fn) && /^class\s/.test(Function.prototype.toString.call(fn));
+  }
+  function mountExtend(SubClz, SupperClz) {
+    SubClz.extend = SupperClz.extend;
+  }
+  var classBase = Math.round(Math.random() * 10);
+  function enableClassCheck(target) {
+    const classAttr = ["__\0is_clz", classBase++].join("_");
+    target.prototype[classAttr] = true;
+    if (false) {
+      assert(!target.isInstance, 'The method "is" can not be defined.');
+    }
+    target.isInstance = function(obj) {
+      return !!(obj && obj[classAttr]);
+    };
+  }
+  function superCall(context, methodName, ...args) {
+    return this.superClass.prototype[methodName].apply(context, args);
+  }
+  function superApply(context, methodName, args) {
+    return this.superClass.prototype[methodName].apply(context, args);
+  }
+  function enableClassManagement(target) {
+    const storage2 = {};
+    target.registerClass = function(clz) {
+      const componentFullType = clz.type || clz.prototype.type;
+      if (componentFullType) {
+        checkClassType(componentFullType);
+        clz.prototype.type = componentFullType;
+        const componentTypeInfo = parseClassType(componentFullType);
+        if (!componentTypeInfo.sub) {
+          if (false) {
+            if (storage2[componentTypeInfo.main]) {
+              console.warn(componentTypeInfo.main + " exists.");
+            }
+          }
+          storage2[componentTypeInfo.main] = clz;
+        } else if (componentTypeInfo.sub !== IS_CONTAINER) {
+          const container = makeContainer(componentTypeInfo);
+          container[componentTypeInfo.sub] = clz;
+        }
+      }
+      return clz;
+    };
+    target.getClass = function(mainType, subType, throwWhenNotFound) {
+      let clz = storage2[mainType];
+      if (clz && clz[IS_CONTAINER]) {
+        clz = subType ? clz[subType] : null;
+      }
+      if (throwWhenNotFound && !clz) {
+        throw new Error(
+          !subType ? mainType + ".type should be specified." : "Component " + mainType + "." + (subType || "") + " is used but not imported."
+        );
+      }
+      return clz;
+    };
+    target.getClassesByMainType = function(componentType) {
+      const componentTypeInfo = parseClassType(componentType);
+      const result = [];
+      const obj = storage2[componentTypeInfo.main];
+      if (obj && obj[IS_CONTAINER]) {
+        each(obj, function(o, type) {
+          type !== IS_CONTAINER && result.push(o);
+        });
+      } else {
+        result.push(obj);
+      }
+      return result;
+    };
+    target.hasClass = function(componentType) {
+      const componentTypeInfo = parseClassType(componentType);
+      return !!storage2[componentTypeInfo.main];
+    };
+    target.getAllClassMainTypes = function() {
+      const types = [];
+      each(storage2, function(obj, type) {
+        types.push(type);
+      });
+      return types;
+    };
+    target.hasSubTypes = function(componentType) {
+      const componentTypeInfo = parseClassType(componentType);
+      const obj = storage2[componentTypeInfo.main];
+      return obj && obj[IS_CONTAINER];
+    };
+    function makeContainer(componentTypeInfo) {
+      let container = storage2[componentTypeInfo.main];
+      if (!container || !container[IS_CONTAINER]) {
+        container = storage2[componentTypeInfo.main] = {};
+        container[IS_CONTAINER] = true;
+      }
+      return container;
+    }
+  }
+
+  // src/model/mixin/makeStyleMapper.ts
+  function makeStyleMapper(properties, ignoreParent) {
+    for (let i = 0; i < properties.length; i++) {
+      if (!properties[i][1]) {
+        properties[i][1] = properties[i][0];
+      }
+    }
+    ignoreParent = ignoreParent || false;
+    return function(model, excludes, includes) {
+      const style = {};
+      for (let i = 0; i < properties.length; i++) {
+        const propName = properties[i][1];
+        if (excludes && indexOf(excludes, propName) >= 0 || includes && indexOf(includes, propName) < 0) {
+          continue;
+        }
+        const val = model.getShallow(propName, ignoreParent);
+        if (val != null) {
+          style[properties[i][0]] = val;
+        }
+      }
+      return style;
+    };
+  }
+
+  // src/model/mixin/areaStyle.ts
+  var AREA_STYLE_KEY_MAP = [
+    ["fill", "color"],
+    ["shadowBlur"],
+    ["shadowOffsetX"],
+    ["shadowOffsetY"],
+    ["opacity"],
+    ["shadowColor"]
+    // Option decal is in `DecalObject` but style.decal is in `PatternObject`.
+    // So do not transfer decal directly.
+  ];
+  var getAreaStyle = makeStyleMapper(AREA_STYLE_KEY_MAP);
+  var AreaStyleMixin = class {
+    getAreaStyle(excludes, includes) {
+      return getAreaStyle(this, excludes, includes);
+    }
+  };
+
   // src/util/innerStore.ts
   var getECData = makeInner();
   var setCommonECData = (seriesIndex, dataType, dataIdx, el) => {
@@ -13541,7 +13806,7 @@ var echarts = (() => {
     }
     return fromState;
   }
-  function createEmphasisDefaultState(el, stateName, targetStates, state) {
+  function createEmphasisDefaultState(el, stateName, targetStates, state2) {
     const hasSelect = targetStates && indexOf(targetStates, "select") >= 0;
     let cloned = false;
     if (el instanceof Path_default) {
@@ -13549,79 +13814,79 @@ var echarts = (() => {
       const fromFill = hasSelect ? store.selectFill || store.normalFill : store.normalFill;
       const fromStroke = hasSelect ? store.selectStroke || store.normalStroke : store.normalStroke;
       if (hasFillOrStroke(fromFill) || hasFillOrStroke(fromStroke)) {
-        state = state || {};
-        let emphasisStyle = state.style || {};
+        state2 = state2 || {};
+        let emphasisStyle = state2.style || {};
         if (emphasisStyle.fill === "inherit") {
           cloned = true;
-          state = extend({}, state);
+          state2 = extend({}, state2);
           emphasisStyle = extend({}, emphasisStyle);
           emphasisStyle.fill = fromFill;
         } else if (!hasFillOrStroke(emphasisStyle.fill) && hasFillOrStroke(fromFill)) {
           cloned = true;
-          state = extend({}, state);
+          state2 = extend({}, state2);
           emphasisStyle = extend({}, emphasisStyle);
           emphasisStyle.fill = liftColor(fromFill);
         } else if (!hasFillOrStroke(emphasisStyle.stroke) && hasFillOrStroke(fromStroke)) {
           if (!cloned) {
-            state = extend({}, state);
+            state2 = extend({}, state2);
             emphasisStyle = extend({}, emphasisStyle);
           }
           emphasisStyle.stroke = liftColor(fromStroke);
         }
-        state.style = emphasisStyle;
+        state2.style = emphasisStyle;
       }
     }
-    if (state) {
-      if (state.z2 == null) {
+    if (state2) {
+      if (state2.z2 == null) {
         if (!cloned) {
-          state = extend({}, state);
+          state2 = extend({}, state2);
         }
         const z2EmphasisLift = el.z2EmphasisLift;
-        state.z2 = el.z2 + (z2EmphasisLift != null ? z2EmphasisLift : Z2_EMPHASIS_LIFT);
+        state2.z2 = el.z2 + (z2EmphasisLift != null ? z2EmphasisLift : Z2_EMPHASIS_LIFT);
       }
     }
-    return state;
+    return state2;
   }
-  function createSelectDefaultState(el, stateName, state) {
-    if (state) {
-      if (state.z2 == null) {
-        state = extend({}, state);
+  function createSelectDefaultState(el, stateName, state2) {
+    if (state2) {
+      if (state2.z2 == null) {
+        state2 = extend({}, state2);
         const z2SelectLift = el.z2SelectLift;
-        state.z2 = el.z2 + (z2SelectLift != null ? z2SelectLift : Z2_SELECT_LIFT);
+        state2.z2 = el.z2 + (z2SelectLift != null ? z2SelectLift : Z2_SELECT_LIFT);
       }
     }
-    return state;
+    return state2;
   }
-  function createBlurDefaultState(el, stateName, state) {
+  function createBlurDefaultState(el, stateName, state2) {
     const hasBlur = indexOf(el.currentStates, stateName) >= 0;
     const currentOpacity = el.style.opacity;
     const fromState = !hasBlur ? getFromStateStyle(el, ["opacity"], stateName, {
       opacity: 1
     }) : null;
-    state = state || {};
-    let blurStyle = state.style || {};
+    state2 = state2 || {};
+    let blurStyle = state2.style || {};
     if (blurStyle.opacity == null) {
-      state = extend({}, state);
+      state2 = extend({}, state2);
       blurStyle = extend({
         // Already being applied 'emphasis'. DON'T mul opacity multiple times.
         opacity: hasBlur ? currentOpacity : fromState.opacity * 0.1
       }, blurStyle);
-      state.style = blurStyle;
+      state2.style = blurStyle;
     }
-    return state;
+    return state2;
   }
   function elementStateProxy(stateName, targetStates) {
-    const state = this.states[stateName];
+    const state2 = this.states[stateName];
     if (this.style) {
       if (stateName === "emphasis") {
-        return createEmphasisDefaultState(this, stateName, targetStates, state);
+        return createEmphasisDefaultState(this, stateName, targetStates, state2);
       } else if (stateName === "blur") {
-        return createBlurDefaultState(this, stateName, state);
+        return createBlurDefaultState(this, stateName, state2);
       } else if (stateName === "select") {
-        return createSelectDefaultState(this, stateName, state);
+        return createSelectDefaultState(this, stateName, state2);
       }
     }
-    return state;
+    return state2;
   }
   function setDefaultStateProxy(el) {
     el.stateProxy = elementStateProxy;
@@ -13938,8 +14203,8 @@ var echarts = (() => {
     for (let i = 0; i < OTHER_STATES.length; i++) {
       const stateName = OTHER_STATES[i];
       const model = itemModel.getModel([stateName, styleType]);
-      const state = el.ensureState(stateName);
-      state.style = getter ? getter(model) : model[defaultStyleGetterMap[styleType]]();
+      const state2 = el.ensureState(stateName);
+      state2.style = getter ? getter(model) : model[defaultStyleGetterMap[styleType]]();
     }
   }
   function setAsHighDownDispatcher(el, asDispatcher) {
@@ -13984,6 +14249,276 @@ var echarts = (() => {
     const selectState = el.states.select || {};
     store.selectFill = selectState.style && selectState.style.fill || null;
     store.selectStroke = selectState.style && selectState.style.stroke || null;
+  }
+
+  // src/animation/basicTransition.ts
+  var transitionStore = makeInner();
+  function getAnimationConfig(animationType, animatableModel, dataIndex, extraOpts, extraDelayParams) {
+    let animationPayload;
+    if (animatableModel && animatableModel.ecModel) {
+      const updatePayload = animatableModel.ecModel.getUpdatePayload();
+      animationPayload = updatePayload && updatePayload.animation;
+    }
+    const animationEnabled = animatableModel && animatableModel.isAnimationEnabled();
+    const isUpdate = animationType === "update";
+    if (animationEnabled) {
+      let duration;
+      let easing;
+      let delay;
+      if (extraOpts) {
+        duration = retrieve2(extraOpts.duration, 200);
+        easing = retrieve2(extraOpts.easing, "cubicOut");
+        delay = 0;
+      } else {
+        duration = animatableModel.getShallow(
+          isUpdate ? "animationDurationUpdate" : "animationDuration"
+        );
+        easing = animatableModel.getShallow(
+          isUpdate ? "animationEasingUpdate" : "animationEasing"
+        );
+        delay = animatableModel.getShallow(
+          isUpdate ? "animationDelayUpdate" : "animationDelay"
+        );
+      }
+      if (animationPayload) {
+        animationPayload.duration != null && (duration = animationPayload.duration);
+        animationPayload.easing != null && (easing = animationPayload.easing);
+        animationPayload.delay != null && (delay = animationPayload.delay);
+      }
+      if (isFunction(delay)) {
+        delay = delay(
+          dataIndex,
+          extraDelayParams
+        );
+      }
+      if (isFunction(duration)) {
+        duration = duration(dataIndex);
+      }
+      const config = {
+        duration: duration || 0,
+        delay,
+        easing
+      };
+      return config;
+    } else {
+      return null;
+    }
+  }
+  function animateOrSetProps(animationType, el, props, animatableModel, dataIndex, cb, during) {
+    let isFrom = false;
+    let removeOpt;
+    if (isFunction(dataIndex)) {
+      during = cb;
+      cb = dataIndex;
+      dataIndex = null;
+    } else if (isObject(dataIndex)) {
+      cb = dataIndex.cb;
+      during = dataIndex.during;
+      isFrom = dataIndex.isFrom;
+      removeOpt = dataIndex.removeOpt;
+      dataIndex = dataIndex.dataIndex;
+    }
+    const isRemove = animationType === "leave";
+    if (!isRemove) {
+      el.stopAnimation("leave");
+    }
+    const animationConfig = getAnimationConfig(
+      animationType,
+      animatableModel,
+      dataIndex,
+      isRemove ? removeOpt || {} : null,
+      animatableModel && animatableModel.getAnimationDelayParams ? animatableModel.getAnimationDelayParams(el, dataIndex) : null
+    );
+    if (animationConfig && animationConfig.duration > 0) {
+      const duration = animationConfig.duration;
+      const animationDelay = animationConfig.delay;
+      const animationEasing = animationConfig.easing;
+      const animateConfig = {
+        duration,
+        delay: animationDelay || 0,
+        easing: animationEasing,
+        done: cb,
+        force: !!cb || !!during,
+        // Set to final state in update/init animation.
+        // So the post processing based on the path shape can be done correctly.
+        setToFinal: !isRemove,
+        scope: animationType,
+        during
+      };
+      isFrom ? el.animateFrom(props, animateConfig) : el.animateTo(props, animateConfig);
+    } else {
+      el.stopAnimation();
+      !isFrom && el.attr(props);
+      during && during(1);
+      cb && cb();
+    }
+  }
+  function updateProps(el, props, animatableModel, dataIndex, cb, during) {
+    animateOrSetProps("update", el, props, animatableModel, dataIndex, cb, during);
+  }
+  function initProps(el, props, animatableModel, dataIndex, cb, during) {
+    animateOrSetProps("enter", el, props, animatableModel, dataIndex, cb, during);
+  }
+  function isElementRemoved(el) {
+    if (!el.__zr) {
+      return true;
+    }
+    for (let i = 0; i < el.animators.length; i++) {
+      const animator = el.animators[i];
+      if (animator.scope === "leave") {
+        return true;
+      }
+    }
+    return false;
+  }
+  function removeElement(el, props, animatableModel, dataIndex, cb, during) {
+    if (isElementRemoved(el)) {
+      return;
+    }
+    animateOrSetProps("leave", el, props, animatableModel, dataIndex, cb, during);
+  }
+  function fadeOutDisplayable(el, animatableModel, dataIndex, done) {
+    el.removeTextContent();
+    el.removeTextGuideLine();
+    removeElement(el, {
+      style: {
+        opacity: 0
+      }
+    }, animatableModel, dataIndex, done);
+  }
+  function removeElementWithFadeOut(el, animatableModel, dataIndex) {
+    function doRemove() {
+      el.parent && el.parent.remove(el);
+    }
+    if (!el.isGroup) {
+      fadeOutDisplayable(el, animatableModel, dataIndex, doRemove);
+    } else {
+      el.traverse(function(disp) {
+        if (!disp.isGroup) {
+          fadeOutDisplayable(disp, animatableModel, dataIndex, doRemove);
+        }
+      });
+    }
+  }
+  function saveOldStyle(el) {
+    transitionStore(el).oldStyle = el.style;
+  }
+  function getOldStyle(el) {
+    return transitionStore(el).oldStyle;
+  }
+
+  // src/animation/htmlLabelTransition.ts
+  var transition = makeInner();
+  function prepareHTMLLabels(oldSeries, oldData, updated, seriesKey) {
+    if (!find(updated, (series) => series.isUniversalTransitionEnabled())) {
+      return;
+    }
+    const bySeries = createHashMap();
+    each(oldSeries, (series, i) => {
+      const key = seriesKey(series);
+      if (!isArray(key)) {
+        bySeries.set(key, bySeries.hasKey(key) ? null : oldData[i]);
+      }
+    });
+    const destinations = createHashMap();
+    each(updated, (series) => {
+      const key = seriesKey(series);
+      if (!isArray(key)) {
+        destinations.set(key, destinations.hasKey(key) ? null : series);
+      }
+    });
+    destinations.each((series, key) => {
+      if (!series || !series.isUniversalTransitionEnabled()) {
+        return;
+      }
+      const old = bySeries.get(key);
+      if (!old || old.hostModel === series || old.hostModel.subType === series.subType) {
+        return;
+      }
+      const labels = createHashMap();
+      old.eachItemGraphicEl((el, i) => {
+        const collect2 = (host) => {
+          const text = host.getTextContent();
+          if (text && text.style.html && text.style.html.isConnected) {
+            const id = old.getId(i);
+            labels.set(id, labels.hasKey(id) ? null : { source: text });
+          }
+        };
+        collect2(el);
+        if (el.isGroup) {
+          el.traverse(collect2);
+        }
+      });
+      const data = series.getData();
+      const matches = [];
+      for (let i = 0; i < data.count(); i++) {
+        const id = data.getId(i);
+        const item = labels.get(id);
+        if (item) {
+          if (item.index != null) {
+            matches[item.index] = null;
+          } else {
+            item.index = i;
+            matches[i] = { source: item.source };
+          }
+        }
+      }
+      transition(series).matches = matches;
+    });
+  }
+  function takeHTMLLabel(fetcher, index) {
+    const matches = transition(fetcher).matches;
+    const match = matches && matches[index];
+    if (match && !match.target) {
+      const leaf = match.source.childrenRef()[0];
+      if (leaf instanceof HTMLText_default && leaf.style.html === match.source.style.html) {
+        return match;
+      }
+    }
+  }
+  function moveHTMLLabel(match, target) {
+    const source = match.source;
+    const leaf = source.childrenRef()[0];
+    const rect = leaf.getBoundingRect().clone();
+    rect.applyTransform(leaf.transform);
+    match.x = rect.x + rect.width / 2;
+    match.y = rect.y + rect.height / 2;
+    match.target = target;
+    source.childrenRef().length = 0;
+    target.childrenRef()[0] = leaf;
+  }
+  function animateHTMLLabels(series) {
+    if (!series.isUniversalTransitionEnabled()) {
+      return;
+    }
+    const store = transition(series);
+    const matches = store.matches;
+    store.matches = null;
+    if (!matches) {
+      return;
+    }
+    each(matches, (match, index) => {
+      const text = match && match.target;
+      if (!text || text.ignore) {
+        return;
+      }
+      text.stopAnimation("enter", true);
+      const cfg = getAnimationConfig("update", series, index);
+      if (!cfg || !cfg.duration) {
+        return;
+      }
+      const host = text.__hostTarget;
+      if (host && host.textConfig && host.textConfig.position != null) {
+        return;
+      }
+      const transform2 = text.getComputedTransform();
+      const rect = text.getBoundingRect().clone();
+      rect.applyTransform(transform2);
+      text.animateFrom({
+        x: text.x + match.x - (rect.x + rect.width / 2),
+        y: text.y + match.y - (rect.y + rect.height / 2)
+      }, cfg);
+    });
   }
 
   // src/util/graphic.ts
@@ -15597,162 +16132,6 @@ var echarts = (() => {
     }
   };
 
-  // src/animation/basicTransition.ts
-  var transitionStore = makeInner();
-  function getAnimationConfig(animationType, animatableModel, dataIndex, extraOpts, extraDelayParams) {
-    let animationPayload;
-    if (animatableModel && animatableModel.ecModel) {
-      const updatePayload = animatableModel.ecModel.getUpdatePayload();
-      animationPayload = updatePayload && updatePayload.animation;
-    }
-    const animationEnabled = animatableModel && animatableModel.isAnimationEnabled();
-    const isUpdate = animationType === "update";
-    if (animationEnabled) {
-      let duration;
-      let easing;
-      let delay;
-      if (extraOpts) {
-        duration = retrieve2(extraOpts.duration, 200);
-        easing = retrieve2(extraOpts.easing, "cubicOut");
-        delay = 0;
-      } else {
-        duration = animatableModel.getShallow(
-          isUpdate ? "animationDurationUpdate" : "animationDuration"
-        );
-        easing = animatableModel.getShallow(
-          isUpdate ? "animationEasingUpdate" : "animationEasing"
-        );
-        delay = animatableModel.getShallow(
-          isUpdate ? "animationDelayUpdate" : "animationDelay"
-        );
-      }
-      if (animationPayload) {
-        animationPayload.duration != null && (duration = animationPayload.duration);
-        animationPayload.easing != null && (easing = animationPayload.easing);
-        animationPayload.delay != null && (delay = animationPayload.delay);
-      }
-      if (isFunction(delay)) {
-        delay = delay(
-          dataIndex,
-          extraDelayParams
-        );
-      }
-      if (isFunction(duration)) {
-        duration = duration(dataIndex);
-      }
-      const config = {
-        duration: duration || 0,
-        delay,
-        easing
-      };
-      return config;
-    } else {
-      return null;
-    }
-  }
-  function animateOrSetProps(animationType, el, props, animatableModel, dataIndex, cb, during) {
-    let isFrom = false;
-    let removeOpt;
-    if (isFunction(dataIndex)) {
-      during = cb;
-      cb = dataIndex;
-      dataIndex = null;
-    } else if (isObject(dataIndex)) {
-      cb = dataIndex.cb;
-      during = dataIndex.during;
-      isFrom = dataIndex.isFrom;
-      removeOpt = dataIndex.removeOpt;
-      dataIndex = dataIndex.dataIndex;
-    }
-    const isRemove = animationType === "leave";
-    if (!isRemove) {
-      el.stopAnimation("leave");
-    }
-    const animationConfig = getAnimationConfig(
-      animationType,
-      animatableModel,
-      dataIndex,
-      isRemove ? removeOpt || {} : null,
-      animatableModel && animatableModel.getAnimationDelayParams ? animatableModel.getAnimationDelayParams(el, dataIndex) : null
-    );
-    if (animationConfig && animationConfig.duration > 0) {
-      const duration = animationConfig.duration;
-      const animationDelay = animationConfig.delay;
-      const animationEasing = animationConfig.easing;
-      const animateConfig = {
-        duration,
-        delay: animationDelay || 0,
-        easing: animationEasing,
-        done: cb,
-        force: !!cb || !!during,
-        // Set to final state in update/init animation.
-        // So the post processing based on the path shape can be done correctly.
-        setToFinal: !isRemove,
-        scope: animationType,
-        during
-      };
-      isFrom ? el.animateFrom(props, animateConfig) : el.animateTo(props, animateConfig);
-    } else {
-      el.stopAnimation();
-      !isFrom && el.attr(props);
-      during && during(1);
-      cb && cb();
-    }
-  }
-  function updateProps(el, props, animatableModel, dataIndex, cb, during) {
-    animateOrSetProps("update", el, props, animatableModel, dataIndex, cb, during);
-  }
-  function initProps(el, props, animatableModel, dataIndex, cb, during) {
-    animateOrSetProps("enter", el, props, animatableModel, dataIndex, cb, during);
-  }
-  function isElementRemoved(el) {
-    if (!el.__zr) {
-      return true;
-    }
-    for (let i = 0; i < el.animators.length; i++) {
-      const animator = el.animators[i];
-      if (animator.scope === "leave") {
-        return true;
-      }
-    }
-    return false;
-  }
-  function removeElement(el, props, animatableModel, dataIndex, cb, during) {
-    if (isElementRemoved(el)) {
-      return;
-    }
-    animateOrSetProps("leave", el, props, animatableModel, dataIndex, cb, during);
-  }
-  function fadeOutDisplayable(el, animatableModel, dataIndex, done) {
-    el.removeTextContent();
-    el.removeTextGuideLine();
-    removeElement(el, {
-      style: {
-        opacity: 0
-      }
-    }, animatableModel, dataIndex, done);
-  }
-  function removeElementWithFadeOut(el, animatableModel, dataIndex) {
-    function doRemove() {
-      el.parent && el.parent.remove(el);
-    }
-    if (!el.isGroup) {
-      fadeOutDisplayable(el, animatableModel, dataIndex, doRemove);
-    } else {
-      el.traverse(function(disp) {
-        if (!disp.isGroup) {
-          fadeOutDisplayable(disp, animatableModel, dataIndex, doRemove);
-        }
-      });
-    }
-  }
-  function saveOldStyle(el) {
-    transitionStore(el).oldStyle = el.style;
-  }
-  function getOldStyle(el) {
-    return transitionStore(el).oldStyle;
-  }
-
   // src/util/graphic.ts
   var _customShapeMap = {};
   var XY2 = ["x", "y"];
@@ -16209,9 +16588,9 @@ var echarts = (() => {
     for (let i = 0; i < SPECIAL_STATES.length; i++) {
       const stateName = SPECIAL_STATES[i];
       const text = labelTexts[stateName];
-      const state = label.ensureState(stateName);
-      state.style = state.style || {};
-      state.style.text = text;
+      const state2 = label.ensureState(stateName);
+      state2.style = state2.style || {};
+      state2.style.text = text;
     }
     const oldStates = label.currentStates.slice();
     label.clearStates(true);
@@ -16282,41 +16661,54 @@ var echarts = (() => {
       text.setStyle("html", null);
     }
   }
-  function setHTMLLabel(text, style, model, state, opt, inheritHTML, show) {
+  function setHTMLLabel(text, style, model, state2, opt, inheritHTML, show) {
+    if (state2 === "normal") {
+      configureHTMLLayout(text);
+    }
     const mode = model.get("renderMode");
     const enabled = mode === "html" || mode == null && inheritHTML;
     const factory = enabled && model.get("htmlFormatter");
-    if (state !== "normal" && inheritHTML && (!enabled || factory)) {
+    if (state2 !== "normal" && inheritHTML && (!enabled || factory)) {
       style.html = null;
     }
     if (!show || !isFunction(factory)) {
-      const oldStyle = state === "normal" ? text.style : text.states[state].style;
+      const oldStyle = state2 === "normal" ? text.style : text.states[state2].style;
       if (oldStyle && oldStyle.html) {
         const cache2 = labelInner(text).htmlLabels;
         if (cache2) {
-          delete cache2[state];
+          delete cache2[state2];
         }
       }
       return;
     }
     const inner25 = labelInner(text);
     const cache = inner25.htmlLabels || (inner25.htmlLabels = {});
-    const old = cache[state];
-    cache[state] = null;
+    const old = cache[state2];
+    cache[state2] = null;
     opt.labelFetcher.getFormattedLabel(
       opt.labelDataIndex,
-      state,
+      state2,
       null,
       opt.labelDimIndex,
       (params) => {
         try {
+          if (opt.htmlParams) {
+            extend(params, opt.htmlParams);
+          }
+          if (state2 === "normal") {
+            configureHTMLLayout(text, model, params);
+          }
           const keyFn = model.get("htmlKey");
           const versionFn = model.get("htmlVersion");
           const key = keyFn ? keyFn(params) : params.dataIndex;
           const version3 = isFunction(versionFn) ? versionFn(params) : versionFn;
-          const previous = old && old.factory === factory && old.key === key ? old : null;
+          const transfer = !old && keyFn && state2 === "normal" && typeof opt.labelDataIndex === "number" ? takeHTMLLabel(opt.labelFetcher, opt.labelDataIndex) : null;
+          const source = transfer && transfer.source;
+          const normal = source && labelInner(source).htmlLabels?.normal;
+          const candidate = normal && normal.node === source.style.html ? normal : old;
+          const previous = candidate && candidate.factory === factory && candidate.key === key ? candidate : null;
           if (previous && version3 != null && previous.version === version3) {
-            cache[state] = previous;
+            cache[state2] = previous;
             style.html = previous.node;
             style.htmlRevision = previous.revision;
           } else {
@@ -16324,14 +16716,18 @@ var echarts = (() => {
             const reused = previous && node === previous.node;
             if (node instanceof HTMLElement && (!node.parentNode || reused)) {
               const revision = reused ? previous.revision + 1 : 0;
-              cache[state] = { factory, key, version: version3, node, revision };
+              cache[state2] = { factory, key, version: version3, node, revision };
               style.html = node;
               style.htmlRevision = revision;
             }
           }
+          if (source && previous && style.html === previous.node) {
+            moveHTMLLabel(transfer, text);
+            labelInner(source).htmlLabels = null;
+          }
         } catch (err) {
           if (false) {
-            warn("HTML label callback failed at dataIndex " + params.dataIndex + " (" + state + ")");
+            warn("HTML label callback failed at dataIndex " + params.dataIndex + " (" + state2 + ")");
           }
         }
         return style.text;
@@ -24014,21 +24410,21 @@ echarts.use([${seriesImportName}]);`);
       inner3(payload).updateMethod = methodName;
     }
   };
-  function elSetState(el, state, highlightDigit) {
+  function elSetState(el, state2, highlightDigit) {
     if (el && isHighDownDispatcher(el)) {
-      (state === "emphasis" ? enterEmphasis : leaveEmphasis)(el, highlightDigit);
+      (state2 === "emphasis" ? enterEmphasis : leaveEmphasis)(el, highlightDigit);
     }
   }
-  function toggleHighlight(data, payload, state) {
+  function toggleHighlight(data, payload, state2) {
     const dataIndex = queryDataIndex(data, payload);
     const highlightDigit = payload && payload.highlightKey != null ? getHighlightDigit(payload.highlightKey) : null;
     if (dataIndex != null) {
       each(normalizeToArray(dataIndex), function(dataIdx) {
-        elSetState(data.getItemGraphicEl(dataIdx), state, highlightDigit);
+        elSetState(data.getItemGraphicEl(dataIdx), state2, highlightDigit);
       });
     } else {
       data.eachItemGraphicEl(function(el) {
-        elSetState(el, state, highlightDigit);
+        elSetState(el, state2, highlightDigit);
       });
     }
   }
@@ -26524,14 +26920,14 @@ echarts.use([${seriesImportName}]);`);
         width *= symbolRepeats;
         const height = lineBlockLengthY * lineBlockLengthsX.length * symbolArray.length;
         if (false) {
-          const warn3 = (attrName) => {
+          const warn4 = (attrName) => {
             console.warn(`Calculated decal size is greater than ${attrName} due to decal option settings so ${attrName} is used for the decal size. Please consider changing the decal option to make a smaller decal or set ${attrName} to be larger to avoid incontinuity.`);
           };
           if (width > decalOpt.maxTileWidth) {
-            warn3("maxTileWidth");
+            warn4("maxTileWidth");
           }
           if (height > decalOpt.maxTileHeight) {
-            warn3("maxTileHeight");
+            warn4("maxTileHeight");
           }
         }
         return {
@@ -26955,6 +27351,10 @@ echarts.use([${seriesImportName}]);`);
     }
     getZr() {
       return this._zr;
+    }
+    /** Latest placement counts and optional screen-space diagnostics. */
+    getHTMLLabelLayout() {
+      return getHTMLLayoutResult(this._api);
     }
     /** Wait for the pending option and its HTML paint within a single timeout budget. */
     whenHTMLTextReady(timeout) {
@@ -31127,7 +31527,7 @@ echarts.use([${seriesImportName}]);`);
     } else {
       f *= 2;
     }
-    return round(f * exp10, -exponent);
+    return round2(f * exp10, -exponent);
   }
   function getIntervalPrecision(niceInterval) {
     return getPrecision(niceInterval) + 2;
@@ -31402,7 +31802,7 @@ echarts.use([${seriesImportName}]);`);
       const minorInterval = interval / splitNumber;
       const minorIntervalPrecision = getIntervalPrecision(minorInterval);
       while (count2 < splitNumber - 1) {
-        const minorTick = round(prevTick.value + (count2 + 1) * minorInterval, minorIntervalPrecision);
+        const minorTick = round2(prevTick.value + (count2 + 1) * minorInterval, minorIntervalPrecision);
         if (minorTick > extent[0] && minorTick < extent[1]) {
           minorTicksGroup.push(minorTick);
         }
@@ -31460,7 +31860,7 @@ echarts.use([${seriesImportName}]);`);
         if (cfg.niceExtent != null) {
           assert11(isFinite(cfg.niceExtent[0]) && isFinite(cfg.niceExtent[1]));
           assert11(extent[0] <= cfg.niceExtent[0] && cfg.niceExtent[1] <= extent[1]);
-          assert11(round(cfg.niceExtent[0] - cfg.niceExtent[1], getPrecision(cfg.interval)) <= cfg.interval);
+          assert11(round2(cfg.niceExtent[0] - cfg.niceExtent[1], getPrecision(cfg.interval)) <= cfg.interval);
         }
       }
       this._cfg = cfg = clone(cfg);
@@ -31498,7 +31898,7 @@ echarts.use([${seriesImportName}]);`);
       const safeLimit = 3e3;
       if (extent[0] < niceExtent[0]) {
         ticks.push({
-          value: opt.expandToNicedExtent ? round(niceExtent[0] - interval, intervalPrecision) : extent[0]
+          value: opt.expandToNicedExtent ? round2(niceExtent[0] - interval, intervalPrecision) : extent[0]
         });
       }
       const estimateNiceMultiple = (tickVal, targetTick) => {
@@ -31520,11 +31920,11 @@ echarts.use([${seriesImportName}]);`);
           }
         }
         ticks.push({ value: tick });
-        tick = round(tick + interval, intervalPrecision);
+        tick = round2(tick + interval, intervalPrecision);
         if (brk) {
           const moreMultiple = brk.calcNiceTickMultiple(tick, estimateNiceMultiple);
           if (moreMultiple >= 0) {
-            tick = round(tick + moreMultiple * interval, intervalPrecision);
+            tick = round2(tick + moreMultiple * interval, intervalPrecision);
           }
         }
         if (ticks.length > 0 && tick === ticks[ticks.length - 1].value) {
@@ -31540,7 +31940,7 @@ echarts.use([${seriesImportName}]);`);
       const lastNiceTick = ticks.length ? ticks[ticks.length - 1].value : niceExtent[1];
       if (extent[1] > lastNiceTick) {
         ticks.push({
-          value: opt.expandToNicedExtent ? round(lastNiceTick + interval, intervalPrecision) : extent[1]
+          value: opt.expandToNicedExtent ? round2(lastNiceTick + interval, intervalPrecision) : extent[1]
         });
       }
       if (brkAvailable) {
@@ -31576,7 +31976,7 @@ echarts.use([${seriesImportName}]);`);
       } else if (precision === "auto") {
         precision = this._cfg.intervalPrecision;
       }
-      const dataNum = round(tick.value, precision, true);
+      const dataNum = round2(tick.value, precision, true);
       return addCommas(dataNum);
     }
   };
@@ -32962,13 +33362,13 @@ echarts.use([${seriesImportName}]);`);
       config.intervalPrecision = getIntervalPrecision(userInterval);
     }
     if (!fixMinMax[0]) {
-      newIntervalExtent[0] = round(
+      newIntervalExtent[0] = round2(
         mathFloor(newIntervalExtent[0] / autoInterval) * autoInterval,
         autoIntervalPrecision
       );
     }
     if (!fixMinMax[1]) {
-      newIntervalExtent[1] = round(
+      newIntervalExtent[1] = round2(
         mathCeil(newIntervalExtent[1] / autoInterval) * autoInterval,
         autoIntervalPrecision
       );
@@ -33003,8 +33403,8 @@ echarts.use([${seriesImportName}]);`);
     const intervalPrecision = getIntervalPrecision(interval);
     const extent = scale3.getExtent();
     const niceExtent = [
-      round(mathCeil(extent[0] / interval) * interval, intervalPrecision),
-      round(mathFloor(extent[1] / interval) * interval, intervalPrecision)
+      round2(mathCeil(extent[0] / interval) * interval, intervalPrecision),
+      round2(mathFloor(extent[1] / interval) * interval, intervalPrecision)
     ];
     return { interval, intervalPrecision, niceExtent };
   }
@@ -33022,8 +33422,8 @@ echarts.use([${seriesImportName}]);`);
     }
     const intervalPrecision = getIntervalPrecision(interval);
     const niceExtent = [
-      round(mathCeil(intervalExtent[0] / interval) * interval, intervalPrecision),
-      round(mathFloor(intervalExtent[1] / interval) * interval, intervalPrecision)
+      round2(mathCeil(intervalExtent[0] / interval) * interval, intervalPrecision),
+      round2(mathFloor(intervalExtent[1] / interval) * interval, intervalPrecision)
     ];
     return { intervalPrecision, interval, niceExtent };
   }
@@ -34713,8 +35113,8 @@ echarts.use([${seriesImportName}]);`);
         item.label[xyDim] -= delta;
         adjusted = true;
       }
-      const shift = Math.max(-delta, 0);
-      totalShifts += shift;
+      const shift2 = Math.max(-delta, 0);
+      totalShifts += shift2;
       lastPos = rect[xyDim] + rect[sizeDim];
     }
     if (totalShifts > 0 && balanceShift) {
@@ -35231,6 +35631,7 @@ echarts.use([${seriesImportName}]);`);
       if (!labelManager) {
         labelManager = getLabelManager(api).labelManager = new LabelManager_default();
       }
+      resetHTMLLayout(api);
       labelManager.clearLabels();
     });
     registers.registerUpdateLifecycle("series:layoutlabels", function(ecModel, api, params) {
@@ -35238,9 +35639,11 @@ echarts.use([${seriesImportName}]);`);
       each(params.updatedSeries, function(series) {
         labelManager.addLabelsOfSeries(api.getViewOfSeriesModel(series));
       });
+      resetHTMLLayout(api);
       labelManager.updateLayoutConfig(api);
       labelManager.layout(api);
       labelManager.processLabelsOverall();
+      layoutHTMLLabels(ecModel, api);
     });
   }
 
@@ -38875,6 +39278,39 @@ echarts.use([${seriesImportName}]);`);
     }
     return vals.join(" ");
   }
+  function setItemLabel(host, model, data, index) {
+    setLabelStyle(host, getLabelStatesModels(model), {
+      labelFetcher: data.hostModel,
+      labelDataIndex: index,
+      defaultText: () => getDefaultLabel(data, index) || data.getName(index)
+    });
+  }
+  function setPathLabel(host, data, index, model, anchor) {
+    const series = data.hostModel;
+    setLabelStyle(host, getLabelStatesModels(model), {
+      labelDataIndex: index,
+      labelFetcher: {
+        getFormattedLabel(idx, state2, type, dim, formatter, extra) {
+          return series.getFormattedLabel(idx, state2, data.dataType, dim, formatter, extra);
+        }
+      },
+      defaultText: () => data.getName(index) || String(series.getRawValue(index, data.dataType) ?? "")
+    });
+    if (host.getTextContent()) {
+      host.setTextConfig({ local: true });
+      host.calculateTextPosition = (out2, config) => {
+        const pos = String(config.position);
+        const point = anchor(/start/i.test(pos) ? "start" : /end/i.test(pos) ? "end" : "middle");
+        const distance2 = isArray(config.distance) ? config.distance[1] : config.distance;
+        const side = /Top$/.test(pos) ? -1 : /Bottom$/.test(pos) ? 1 : 0;
+        out2.x = point[0];
+        out2.y = point[1] + side * (distance2 || 0);
+        out2.align = "center";
+        out2.verticalAlign = side < 0 ? "bottom" : side > 0 ? "top" : "middle";
+        return out2;
+      };
+    }
+  }
 
   // src/chart/helper/Symbol.ts
   var Symbol2 = class _Symbol extends Group_default {
@@ -39917,12 +40353,12 @@ echarts.use([${seriesImportName}]);`);
   }
   function createPolarClipPath(polar, hasAnimation, seriesModel) {
     const sectorArea = polar.getArea();
-    const r0 = round(sectorArea.r0, 1);
-    const r = round(sectorArea.r, 1);
+    const r0 = round2(sectorArea.r0, 1);
+    const r = round2(sectorArea.r, 1);
     const clipPath = new Sector_default({
       shape: {
-        cx: round(polar.cx, 1),
-        cy: round(polar.cy, 1),
+        cx: round2(polar.cx, 1),
+        cy: round2(polar.cy, 1),
         r0,
         r,
         startAngle: sectorArea.startAngle,
@@ -41460,9 +41896,9 @@ echarts.use([${seriesImportName}]);`);
   function moveIfOverlapByLinearLabels(baseLayoutInfoList, baseDirVec, movableLayoutInfo, moveDirVec) {
     const sameDir = Point.dot(moveDirVec, baseDirVec) >= 0;
     for (let idx = 0, len2 = baseLayoutInfoList.length; idx < len2; idx++) {
-      const labelInfo = baseLayoutInfoList[sameDir ? idx : len2 - 1 - idx];
-      if (!labelInfo.label.ignore) {
-        moveIfOverlap(labelInfo, movableLayoutInfo, moveDirVec);
+      const labelInfo2 = baseLayoutInfoList[sameDir ? idx : len2 - 1 - idx];
+      if (!labelInfo2.label.ignore) {
+        moveIfOverlap(labelInfo2, movableLayoutInfo, moveDirVec);
       }
     }
   }
@@ -41615,7 +42051,7 @@ echarts.use([${seriesImportName}]);`);
     "axisName"
   ];
   var builders = {
-    axisLine(cfg, local, shared, axisModel, group, transformGroup, api) {
+    axisLine(cfg, local2, shared, axisModel, group, transformGroup, api) {
       if (false) {
         const ready = shared.ensureRecord(axisModel).ready;
         assert17(!ready.axisLine);
@@ -41716,17 +42152,17 @@ echarts.use([${seriesImportName}]);`);
      * [CAUTION] This method can be called multiple times, following the change due to `resetCfg` called
      *  in size measurement. Thus this method should be idempotent, and should be performant.
      */
-    axisTickLabelEstimate(cfg, local, shared, axisModel, group, transformGroup, api, extraParams) {
+    axisTickLabelEstimate(cfg, local2, shared, axisModel, group, transformGroup, api, extraParams) {
       if (false) {
         const ready = shared.ensureRecord(axisModel).ready;
         assert17(!ready.axisTickLabelDetermine);
         ready.axisTickLabelEstimate = true;
       }
-      const needCallLayout = dealLastTickLabelResultReusable(local, group, extraParams);
+      const needCallLayout = dealLastTickLabelResultReusable(local2, group, extraParams);
       if (needCallLayout) {
         layOutAxisTickLabel(
           cfg,
-          local,
+          local2,
           shared,
           axisModel,
           group,
@@ -41740,16 +42176,16 @@ echarts.use([${seriesImportName}]);`);
      * Finish axis tick label build.
      * Can be only called once.
      */
-    axisTickLabelDetermine(cfg, local, shared, axisModel, group, transformGroup, api, extraParams) {
+    axisTickLabelDetermine(cfg, local2, shared, axisModel, group, transformGroup, api, extraParams) {
       if (false) {
         const ready = shared.ensureRecord(axisModel).ready;
         ready.axisTickLabelDetermine = true;
       }
-      const needCallLayout = dealLastTickLabelResultReusable(local, group, extraParams);
+      const needCallLayout = dealLastTickLabelResultReusable(local2, group, extraParams);
       if (needCallLayout) {
         layOutAxisTickLabel(
           cfg,
-          local,
+          local2,
           shared,
           axisModel,
           group,
@@ -41759,23 +42195,23 @@ echarts.use([${seriesImportName}]);`);
         );
       }
       const ticksEls = buildAxisMajorTicks(cfg, group, transformGroup, axisModel);
-      syncLabelIgnoreToMajorTicks(cfg, local.labelLayoutList, ticksEls);
+      syncLabelIgnoreToMajorTicks(cfg, local2.labelLayoutList, ticksEls);
       buildAxisMinorTicks(cfg, group, transformGroup, axisModel, cfg.tickDirection);
     },
     /**
      * [CAUTION] This method can be called multiple times, following the change due to `resetCfg` called
      *  in size measurement. Thus this method should be idempotent, and should be performant.
      */
-    axisName(cfg, local, shared, axisModel, group, transformGroup, api, extraParams) {
+    axisName(cfg, local2, shared, axisModel, group, transformGroup, api, extraParams) {
       const sharedRecord = shared.ensureRecord(axisModel);
       if (false) {
         const ready = sharedRecord.ready;
         assert17(ready.axisTickLabelEstimate || ready.axisTickLabelDetermine);
         ready.axisName = true;
       }
-      if (local.nameEl) {
-        group.remove(local.nameEl);
-        local.nameEl = sharedRecord.nameLayout = sharedRecord.nameLocation = null;
+      if (local2.nameEl) {
+        group.remove(local2.nameEl);
+        local2.nameEl = sharedRecord.nameLayout = sharedRecord.nameLocation = null;
       }
       const name = cfg.axisName;
       if (!hasAxisName(name)) {
@@ -41856,6 +42292,12 @@ echarts.use([${seriesImportName}]);`);
         }),
         z2: 1
       });
+      if (axisModel.ecModel.supportsHTMLText && textStyleModel.get("renderMode") === "html") {
+        applyHTMLText(textEl, {
+          renderMode: "html",
+          htmlFormatter: textStyleModel.get("htmlFormatter")
+        }, { name, text: name, axisIndex: axisModel.componentIndex, axisDim: axisModel.axis.dim });
+      }
       setTooltipConfig({
         el: textEl,
         componentModel: axisModel,
@@ -41871,7 +42313,7 @@ echarts.use([${seriesImportName}]);`);
       }
       transformGroup.add(textEl);
       textEl.updateTransform();
-      local.nameEl = textEl;
+      local2.nameEl = textEl;
       const nameLayout = sharedRecord.nameLayout = ensureLabelLayoutWithGeometry({
         label: textEl,
         priority: textEl.z2,
@@ -41890,11 +42332,11 @@ echarts.use([${seriesImportName}]);`);
       }
     }
   };
-  function layOutAxisTickLabel(cfg, local, shared, axisModel, group, transformGroup, api, kind) {
-    if (!axisLabelBuildResultExists(local)) {
-      buildAxisLabel(cfg, local, group, kind, axisModel, api);
+  function layOutAxisTickLabel(cfg, local2, shared, axisModel, group, transformGroup, api, kind) {
+    if (!axisLabelBuildResultExists(local2)) {
+      buildAxisLabel(cfg, local2, group, kind, axisModel, api);
     }
-    const labelLayoutList = local.labelLayoutList;
+    const labelLayoutList = local2.labelLayoutList;
     updateAxisLabelChangableProps(cfg, axisModel, labelLayoutList, transformGroup);
     adjustBreakLabels(axisModel, cfg.rotation, labelLayoutList);
     const optionHideOverlap = cfg.optionHideOverlap;
@@ -42104,11 +42546,11 @@ echarts.use([${seriesImportName}]);`);
       }
     }
   }
-  function dealLastTickLabelResultReusable(local, group, extraParams) {
-    if (axisLabelBuildResultExists(local)) {
-      const axisLabelsCreationContext = local.axisLabelsCreationContext;
+  function dealLastTickLabelResultReusable(local2, group, extraParams) {
+    if (axisLabelBuildResultExists(local2)) {
+      const axisLabelsCreationContext = local2.axisLabelsCreationContext;
       if (false) {
-        assert17(local.labelGroup && axisLabelsCreationContext);
+        assert17(local2.labelGroup && axisLabelsCreationContext);
       }
       const noPxChangeTryDetermine = axisLabelsCreationContext.out.noPxChangeTryDetermine;
       if (extraParams.noPxChange) {
@@ -42121,20 +42563,20 @@ echarts.use([${seriesImportName}]);`);
         }
       }
       if (noPxChangeTryDetermine.length) {
-        group.remove(local.labelGroup);
-        axisLabelBuildResultSet(local, null, null, null);
+        group.remove(local2.labelGroup);
+        axisLabelBuildResultSet(local2, null, null, null);
       }
     }
     return true;
   }
-  function buildAxisLabel(cfg, local, group, kind, axisModel, api) {
+  function buildAxisLabel(cfg, local2, group, kind, axisModel, api) {
     const axis = axisModel.axis;
     const show = retrieve(cfg.raw.axisLabelShow, axisModel.get(["axisLabel", "show"]));
     const labelGroup = new Group_default();
     group.add(labelGroup);
     const axisLabelCreationCtx = createAxisLabelsComputingContext(kind);
     if (!show || axis.scale.isBlank()) {
-      axisLabelBuildResultSet(local, [], labelGroup, axisLabelCreationCtx);
+      axisLabelBuildResultSet(local2, [], labelGroup, axisLabelCreationCtx);
       return;
     }
     const labelModel = axisModel.getModel("axisLabel");
@@ -42270,15 +42712,15 @@ echarts.use([${seriesImportName}]);`);
         ignore: label.ignore
       }
     }));
-    axisLabelBuildResultSet(local, labelLayoutList, labelGroup, axisLabelCreationCtx);
+    axisLabelBuildResultSet(local2, labelLayoutList, labelGroup, axisLabelCreationCtx);
   }
-  function axisLabelBuildResultExists(local) {
-    return !!local.labelLayoutList;
+  function axisLabelBuildResultExists(local2) {
+    return !!local2.labelLayoutList;
   }
-  function axisLabelBuildResultSet(local, labelLayoutList, labelGroup, axisLabelsCreationContext) {
-    local.labelLayoutList = labelLayoutList;
-    local.labelGroup = labelGroup;
-    local.axisLabelsCreationContext = axisLabelsCreationContext;
+  function axisLabelBuildResultSet(local2, labelLayoutList, labelGroup, axisLabelsCreationContext) {
+    local2.labelLayoutList = labelLayoutList;
+    local2.labelGroup = labelGroup;
+    local2.axisLabelsCreationContext = axisLabelsCreationContext;
   }
   function updateAxisLabelChangableProps(cfg, axisModel, labelLayoutList, transformGroup) {
     const labelMargin = axisModel.get(["axisLabel", "margin"]);
@@ -44037,9 +44479,9 @@ echarts.use([${seriesImportName}]);`);
     if (isZeroOnPolar(layout3)) {
       el.style.fill = "none";
       el.style.stroke = "none";
-      each(el.states, (state) => {
-        if (state.style) {
-          state.style.fill = state.style.stroke = "none";
+      each(el.states, (state2) => {
+        if (state2.style) {
+          state2.style.fill = state2.style.stroke = "none";
         }
       });
     }
@@ -46208,16 +46650,16 @@ echarts.use([${seriesImportName}]);`);
       }
     }
     function updateMinFromMinNice() {
-      min3 = round(minNice - interval * t0, intervalPrecision);
+      min3 = round2(minNice - interval * t0, intervalPrecision);
     }
     function updateMaxFromMaxNice() {
-      max3 = round(maxNice + interval * t1, intervalPrecision);
+      max3 = round2(maxNice + interval * t1, intervalPrecision);
     }
     function updateMinNiceFromMinT0Interval() {
-      minNice = t0 ? round(min3 + interval * t0, intervalPrecision) : min3;
+      minNice = t0 ? round2(min3 + interval * t0, intervalPrecision) : min3;
     }
     function updateMaxNiceFromMaxT1Interval() {
-      maxNice = t1 ? round(max3 - interval * t1, intervalPrecision) : max3;
+      maxNice = t1 ? round2(max3 - interval * t1, intervalPrecision) : max3;
     }
     if (targetMinMaxFixed[0] && targetMinMaxFixed[1]) {
       min3 = targetExtent[0];
@@ -46229,7 +46671,7 @@ echarts.use([${seriesImportName}]);`);
       updateMinNiceFromMinT0Interval();
       updateMaxNiceFromMaxT1Interval();
       if (isNullableNumberFinite(intervalPrecision)) {
-        interval = round(interval, intervalPrecision);
+        interval = round2(interval, intervalPrecision);
       }
     } else {
       const targetSpan = targetExtent[1] - targetExtent[0];
@@ -46239,7 +46681,7 @@ echarts.use([${seriesImportName}]);`);
         min3 = targetExtent[0];
         loopIncreaseInterval(function() {
           updateMinNiceFromMinT0Interval();
-          maxNice = round(minNice + interval * alignToNiceSegCount, intervalPrecision);
+          maxNice = round2(minNice + interval * alignToNiceSegCount, intervalPrecision);
           updateMaxFromMaxNice();
           if (max3 >= targetExtent[1]) {
             return true;
@@ -46249,7 +46691,7 @@ echarts.use([${seriesImportName}]);`);
         max3 = targetExtent[1];
         loopIncreaseInterval(function() {
           updateMaxNiceFromMaxT1Interval();
-          minNice = round(maxNice - interval * alignToNiceSegCount, intervalPrecision);
+          minNice = round2(maxNice - interval * alignToNiceSegCount, intervalPrecision);
           updateMinFromMinNice();
           if (min3 <= targetExtent[0]) {
             return true;
@@ -46257,8 +46699,8 @@ echarts.use([${seriesImportName}]);`);
         });
       } else {
         loopIncreaseInterval(function() {
-          minNice = round(mathCeil(targetExtent[0] / interval) * interval, intervalPrecision);
-          maxNice = round(mathFloor(targetExtent[1] / interval) * interval, intervalPrecision);
+          minNice = round2(mathCeil(targetExtent[0] / interval) * interval, intervalPrecision);
+          maxNice = round2(mathFloor(targetExtent[1] / interval) * interval, intervalPrecision);
           const currIntervalCount = mathRound2((maxNice - minNice) / interval);
           if (currIntervalCount <= alignToNiceSegCount) {
             const moreCount = alignToNiceSegCount - currIntervalCount;
@@ -46272,8 +46714,8 @@ echarts.use([${seriesImportName}]);`);
               const lessHalfCount = mathFloor(moreCount / 2);
               moreCountPair = moreCount % 2 === 0 ? [lessHalfCount, lessHalfCount] : min3 + max3 < targetExtent[0] + targetExtent[1] ? [lessHalfCount, lessHalfCount + 1] : [lessHalfCount + 1, lessHalfCount];
             }
-            minNice = round(minNice - interval * moreCountPair[0], intervalPrecision);
-            maxNice = round(maxNice + interval * moreCountPair[1], intervalPrecision);
+            minNice = round2(minNice - interval * moreCountPair[0], intervalPrecision);
+            maxNice = round2(maxNice + interval * moreCountPair[1], intervalPrecision);
             updateMinFromMinNice();
             updateMaxFromMaxNice();
             if (min3 <= targetExtent[0] && max3 >= targetExtent[1]) {
@@ -46809,13 +47251,13 @@ echarts.use([${seriesImportName}]);`);
         const labelInfoList = sharedRecord.labelInfoList;
         if (labelInfoList) {
           for (let idx = 0; idx < labelInfoList.length; idx++) {
-            const labelInfo = labelInfoList[idx];
+            const labelInfo2 = labelInfoList[idx];
             let proportion = axis.scale.normalize(
-              getTickValueOutermost(axis.scale, getLabelInner(labelInfo.label).labelInfo.tick)
+              getTickValueOutermost(axis.scale, getLabelInner(labelInfo2.label).labelInfo.tick)
             );
             proportion = xyIdx === 1 ? 1 - proportion : proportion;
-            fillMarginOnOneDimension(labelInfo.rect, xyIdx, proportion);
-            fillMarginOnOneDimension(labelInfo.rect, 1 - xyIdx, NaN);
+            fillMarginOnOneDimension(labelInfo2.rect, xyIdx, proportion);
+            fillMarginOnOneDimension(labelInfo2.rect, 1 - xyIdx, NaN);
           }
         }
         const nameLayout = sharedRecord.nameLayout;
@@ -48082,15 +48524,20 @@ echarts.use([${seriesImportName}]);`);
             symbolPath.setColor(color3);
             symbolPath.style.strokeNoScale = true;
           }
-          let defaultText = data.getStore().get(data.getDimensionIndex(symbolPath.__dimIdx), idx);
-          (defaultText == null || isNaN(defaultText)) && (defaultText = "");
+          const dim = symbolPath.__dimIdx;
+          const value = data.getStore().get(data.getDimensionIndex(dim), idx);
+          const defaultText = value == null || isNaN(value) ? "" : value;
           setLabelStyle(
             symbolPath,
             getLabelStatesModels(itemModel),
             {
               labelFetcher: data.hostModel,
               labelDataIndex: idx,
-              labelDimIndex: symbolPath.__dimIdx,
+              labelDimIndex: dim,
+              htmlParams: {
+                dimensionValue: value,
+                indicatorName: polar.getIndicatorAxes()[dim].name
+              },
               defaultText,
               inheritColor: color3,
               defaultOpacity: itemStyle.opacity
@@ -51357,11 +51804,8 @@ echarts.use([${seriesImportName}]);`);
           const labelModel = itemModel.getModel("label");
           const regionGroup = fullData.getItemGraphicEl(fullIndex);
           setLabelStyle(circle, getLabelStatesModels(itemModel), {
-            labelFetcher: {
-              getFormattedLabel(idx, state) {
-                return mapModel.getFormattedLabel(fullIndex, state);
-              }
-            },
+            labelFetcher: mapModel,
+            labelDataIndex: fullIndex,
             defaultText: name
           });
           circle.disableLabelAnimation = true;
@@ -52240,14 +52684,14 @@ echarts.use([${seriesImportName}]);`);
   function executeShifts(node) {
     const children = node.children;
     let n = children.length;
-    let shift = 0;
+    let shift2 = 0;
     let change = 0;
     while (--n >= 0) {
       const child = children[n];
-      child.hierNode.prelim += shift;
-      child.hierNode.modifier += shift;
+      child.hierNode.prelim += shift2;
+      child.hierNode.modifier += shift2;
       change += child.hierNode.change;
-      shift += child.hierNode.shift + change;
+      shift2 += child.hierNode.shift + change;
     }
   }
   function apportion(subtreeV, subtreeW, ancestor, separation2) {
@@ -52264,11 +52708,11 @@ echarts.use([${seriesImportName}]);`);
         nodeOutRight = nextRight(nodeOutRight);
         nodeOutLeft = nextLeft(nodeOutLeft);
         nodeOutRight.hierNode.ancestor = subtreeV;
-        const shift = nodeInLeft.hierNode.prelim + sumInLeft - nodeInRight.hierNode.prelim - sumInRight + separation2(nodeInLeft, nodeInRight);
-        if (shift > 0) {
-          moveSubtree(nextAncestor(nodeInLeft, subtreeV, ancestor), subtreeV, shift);
-          sumInRight += shift;
-          sumOutRight += shift;
+        const shift2 = nodeInLeft.hierNode.prelim + sumInLeft - nodeInRight.hierNode.prelim - sumInRight + separation2(nodeInLeft, nodeInRight);
+        if (shift2 > 0) {
+          moveSubtree(nextAncestor(nodeInLeft, subtreeV, ancestor), subtreeV, shift2);
+          sumInRight += shift2;
+          sumOutRight += shift2;
         }
         sumInLeft += nodeInLeft.hierNode.modifier;
         sumInRight += nodeInRight.hierNode.modifier;
@@ -52298,12 +52742,12 @@ echarts.use([${seriesImportName}]);`);
   function nextAncestor(nodeInLeft, node, ancestor) {
     return nodeInLeft.hierNode.ancestor.parentNode === node.parentNode ? nodeInLeft.hierNode.ancestor : ancestor;
   }
-  function moveSubtree(wl, wr, shift) {
-    const change = shift / (wr.hierNode.i - wl.hierNode.i);
+  function moveSubtree(wl, wr, shift2) {
+    const change = shift2 / (wr.hierNode.i - wl.hierNode.i);
     wr.hierNode.change -= change;
-    wr.hierNode.shift += shift;
-    wr.hierNode.modifier += shift;
-    wr.hierNode.prelim += shift;
+    wr.hierNode.shift += shift2;
+    wr.hierNode.modifier += shift2;
+    wr.hierNode.prelim += shift2;
     wl.hierNode.change += change;
   }
   function defaultSeparation(node1, node2) {
@@ -55118,7 +55562,12 @@ echarts.use([${seriesImportName}]);`);
           inheritColor: visualColor,
           defaultOpacity: visualOpacity,
           labelFetcher: seriesModel,
-          labelDataIndex: thisNode.dataIndex
+          labelDataIndex: thisNode.dataIndex,
+          htmlParams: {
+            labelRole: upperLabelRect ? "upperLabel" : "label",
+            availableWidth: Math.max(0, upperLabelRect ? upperLabelRect.width : rectEl.shape.width),
+            availableHeight: Math.max(0, upperLabelRect ? upperLabelRect.height : rectEl.shape.height)
+          }
         }
       );
       const textEl = rectEl.getTextContent();
@@ -57353,8 +57802,8 @@ echarts.use([${seriesImportName}]);`);
             const lineState = line.getState(stateName);
             if (lineState) {
               const lineStateStyle = lineState.style || {};
-              const state = symbol.ensureState(stateName);
-              const stateStyle = state.style || (state.style = {});
+              const state2 = symbol.ensureState(stateName);
+              const stateStyle = state2.style || (state2.style = {});
               if (lineStateStyle.stroke != null) {
                 stateStyle[symbol.__isEmptyBrush ? "stroke" : "fill"] = lineStateStyle.stroke;
               }
@@ -57366,17 +57815,24 @@ echarts.use([${seriesImportName}]);`);
           symbol.markRedraw();
         }
       }, this);
-      const rawVal = seriesModel.getRawValue(idx);
+      const rawVal = seriesModel.getRawValue(idx, lineData.dataType);
       setLabelStyle(this, labelStatesModels, {
         labelDataIndex: idx,
         labelFetcher: {
-          getFormattedLabel(dataIndex, stateName) {
-            return seriesModel.getFormattedLabel(dataIndex, stateName, lineData.dataType);
+          getFormattedLabel(dataIndex, stateName, dataType, dim, formatter, extendParams) {
+            return seriesModel.getFormattedLabel(
+              dataIndex,
+              stateName,
+              lineData.dataType,
+              dim,
+              formatter,
+              extendParams
+            );
           }
         },
         inheritColor: visualColor || tokens_default.color.neutral99,
         defaultOpacity: lineStyle.opacity,
-        defaultText: (rawVal == null ? lineData.getName(idx) : isFinite(rawVal) ? round(rawVal, 10) : rawVal) + ""
+        defaultText: (rawVal == null ? lineData.getName(idx) : isFinite(rawVal) ? round2(rawVal, 10) : rawVal) + ""
       });
       const label = this.getTextContent();
       if (label) {
@@ -58455,6 +58911,7 @@ echarts.use([${seriesImportName}]);`);
   };
 
   // src/chart/chord/ChordEdge.ts
+  var controlRatio = 0.7;
   var ChordEdge = class extends Path_default {
     constructor(nodeData, edgeData, edgeIdx, startAngle) {
       super();
@@ -58463,7 +58920,7 @@ echarts.use([${seriesImportName}]);`);
     }
     buildPath(ctx, shape) {
       ctx.moveTo(shape.s1[0], shape.s1[1]);
-      const ratio = 0.7;
+      const ratio = controlRatio;
       const clockwise = shape.clockwise;
       ctx.arc(shape.cx, shape.cy, shape.r, shape.sStartAngle, shape.sEndAngle, !clockwise);
       ctx.bezierCurveTo(
@@ -58501,6 +58958,7 @@ echarts.use([${seriesImportName}]);`);
       const el = this;
       if (isNaN(shape.sStartAngle) || isNaN(shape.tStartAngle)) {
         el.setShape(shape);
+        el.removeTextContent();
         return;
       }
       if (firstCreate) {
@@ -58513,6 +58971,18 @@ echarts.use([${seriesImportName}]);`);
           shape
         }, seriesModel, edgeIdx);
       }
+      setPathLabel(el, edgeData, edgeIdx, edgeModel, (position2) => {
+        const { cx, cy, r, sStartAngle, sEndAngle, tStartAngle, tEndAngle, s1, s2, t1, t2 } = el.shape;
+        if (position2 === "middle") {
+          const weight = controlRatio * 0.75;
+          return [
+            cx * weight + (s1[0] + s2[0] + t1[0] + t2[0]) * (1 - weight) / 4,
+            cy * weight + (s1[1] + s2[1] + t1[1] + t2[1]) * (1 - weight) / 4
+          ];
+        }
+        const angle = position2 === "start" ? (sStartAngle + sEndAngle) / 2 : (tStartAngle + tEndAngle) / 2;
+        return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+      });
       toggleHoverEmphasis(
         this,
         focus === "adjacency" ? edge.getAdjacentDataIndices() : focus,
@@ -59087,7 +59557,7 @@ echarts.use([${seriesImportName}]);`);
           const distance2 = labelModel.get("distance") + splitLineDistance;
           const label = formatLabel(
             // multiply firstly to avoid rounding error.
-            round(i * (maxVal - minVal) / splitNumber + minVal, DEFAULT_PRECISION_FOR_ROUNDING_ERROR),
+            round2(i * (maxVal - minVal) / splitNumber + minVal, DEFAULT_PRECISION_FOR_ROUNDING_ERROR),
             labelModel.get("formatter")
           );
           const autoColor = getColor2(i / splitNumber);
@@ -59364,6 +59834,14 @@ echarts.use([${seriesImportName}]);`);
       const minVal = +seriesModel.get("min");
       const maxVal = +seriesModel.get("max");
       const contentGroup = new Group_default();
+      function updateHTML(text, model, idx, labelRole) {
+        if (ecModel.supportsHTMLText && (model.get("renderMode") === "html" || text.style.html)) {
+          applyHTMLText(text, {
+            renderMode: model.get("renderMode"),
+            htmlFormatter: model.get("htmlFormatter")
+          }, extend(seriesModel.getDataParams(idx), { labelRole, text: text.style.text }));
+        }
+      }
       const newTitleEls = [];
       const newDetailEls = [];
       const hasAnimation = seriesModel.isAnimationEnabled();
@@ -59402,6 +59880,7 @@ echarts.use([${seriesImportName}]);`);
               verticalAlign: "middle"
             }, { inheritColor: autoColor })
           });
+          updateHTML(labelEl, itemTitleModel, idx, "title");
           itemGroup.add(labelEl);
         }
         const itemDetailModel = itemModel.getModel("detail");
@@ -59426,6 +59905,7 @@ echarts.use([${seriesImportName}]);`);
               verticalAlign: "middle"
             }, { inheritColor: detailColor })
           });
+          updateHTML(labelEl, itemDetailModel, idx, "detail");
           setLabelValueAnimation(
             labelEl,
             { normal: itemDetailModel },
@@ -60305,6 +60785,7 @@ echarts.use([${seriesImportName}]);`);
     const itemModel = data.getItemModel(dataIndex);
     const emphasisModel = itemModel.getModel("emphasis");
     setStatesStylesFromModel(el, itemModel, "lineStyle");
+    setItemLabel(el, itemModel, data, dataIndex);
     toggleHoverEmphasis(
       el,
       emphasisModel.get("focus"),
@@ -60805,8 +61286,8 @@ echarts.use([${seriesImportName}]);`);
       let axisCollapseWidth = (layoutLength - winSize) / (axisCount - axisExpandCount);
       axisCollapseWidth < 3 && (axisCollapseWidth = 0);
       const winInnerIndices = [
-        mathFloor(round(axisExpandWindow[0] / axisExpandWidth, 1)) + 1,
-        mathCeil(round(axisExpandWindow[1] / axisExpandWidth, 1)) - 1
+        mathFloor(round2(axisExpandWindow[0] / axisExpandWidth, 1)) + 1,
+        mathCeil(round2(axisExpandWindow[1] / axisExpandWidth, 1)) - 1
       ];
       const axisExpandWindow0Pos = axisCollapseWidth / axisExpandWidth * axisExpandWindow[0];
       return {
@@ -60912,8 +61393,8 @@ echarts.use([${seriesImportName}]);`);
           activeState = "active";
           const values = data.getValues(dataDimensions, dataIndex);
           for (let j = 0, lenj = dimensions.length; j < lenj; j++) {
-            const state = axisModels[j].getActiveState(values[j]);
-            if (state === "inactive") {
+            const state2 = axisModels[j].getActiveState(values[j]);
+            if (state2 === "inactive") {
               activeState = "inactive";
               break;
             }
@@ -62448,8 +62929,15 @@ echarts.use([${seriesImportName}]);`);
           getLabelStatesModels(itemModel),
           {
             labelFetcher: {
-              getFormattedLabel(dataIndex, stateName) {
-                return seriesModel.getFormattedLabel(dataIndex, stateName, "node");
+              getFormattedLabel(dataIndex, stateName, dataType, dim, formatter, extendParams) {
+                return seriesModel.getFormattedLabel(
+                  dataIndex,
+                  stateName,
+                  "node",
+                  dim,
+                  formatter,
+                  extendParams
+                );
               }
             },
             labelDataIndex: node.dataIndex,
@@ -63264,6 +63752,7 @@ echarts.use([${seriesImportName}]);`);
     const itemModel = data.getItemModel(dataIndex);
     const emphasisModel = itemModel.getModel("emphasis");
     setStatesStylesFromModel(el, itemModel);
+    setItemLabel(el, itemModel, data, dataIndex);
     toggleHoverEmphasis(el, emphasisModel.get("focus"), emphasisModel.get("blurScope"), emphasisModel.get("disabled"));
   }
   function transInit(points4, dim, itemLayout) {
@@ -63767,15 +64256,16 @@ echarts.use([${seriesImportName}]);`);
     el.__simpleBox = isSimpleBox;
     setStatesStylesFromModel(el, itemModel);
     const sign = data.getItemLayout(dataIndex).sign;
-    each(el.states, (state, stateName) => {
+    each(el.states, (state2, stateName) => {
       const stateModel = itemModel.getModel(stateName);
       const color3 = getColor(sign, stateModel);
       const borderColor = getBorderColor(sign, stateModel) || color3;
-      const stateStyle = state.style || (state.style = {});
+      const stateStyle = state2.style || (state2.style = {});
       color3 && (stateStyle.fill = color3);
       borderColor && (stateStyle.stroke = borderColor);
     });
     const emphasisModel = itemModel.getModel("emphasis");
+    setItemLabel(el, itemModel, data, dataIndex);
     toggleHoverEmphasis(el, emphasisModel.get("focus"), emphasisModel.get("blurScope"), emphasisModel.get("disabled"));
   }
   function transInit2(points4, dim, itemLayout) {
@@ -64544,6 +65034,24 @@ echarts.use([${seriesImportName}]);`);
       line.style.strokeNoScale = true;
       const lineEmphasisState = line.ensureState("emphasis");
       lineEmphasisState.style = emphasisLineStyle;
+      setPathLabel(line, lineData, idx, itemModel, (position2) => {
+        const points4 = line.shape.points;
+        if (position2 === "middle") {
+          let length2 = 0;
+          for (let i = 1; i < points4.length; i++) {
+            length2 += dist(points4[i - 1], points4[i]);
+          }
+          let remaining = length2 / 2;
+          for (let i = 1; i < points4.length; i++) {
+            const segment = dist(points4[i - 1], points4[i]);
+            if (segment > 0 && remaining <= segment) {
+              return lerp([], points4[i - 1], points4[i], remaining / segment);
+            }
+            remaining -= segment;
+          }
+        }
+        return points4[position2 === "start" ? 0 : points4.length - 1] || [0, 0];
+      });
       toggleHoverEmphasis(this, focus, blurScope, emphasisDisabled);
     }
     updateLayout(lineData, idx) {
@@ -65487,13 +65995,13 @@ echarts.use([${seriesImportName}]);`);
      * get gradient color map
      * @private
      */
-    _getGradient(colorFunc, state) {
+    _getGradient(colorFunc, state2) {
       const gradientPixels = this._gradientPixels;
-      const pixelsSingleState = gradientPixels[state] || (gradientPixels[state] = new Uint8ClampedArray(256 * 4));
+      const pixelsSingleState = gradientPixels[state2] || (gradientPixels[state2] = new Uint8ClampedArray(256 * 4));
       const color3 = [0, 0, 0, 0];
       let off = 0;
       for (let i = 0; i < 256; i++) {
-        colorFunc[state](i / 255, true, color3);
+        colorFunc[state2](i / 255, true, color3);
         pixelsSingleState[off++] = color3[0];
         pixelsSingleState[off++] = color3[1];
         pixelsSingleState[off++] = color3[2];
@@ -66833,6 +67341,7 @@ echarts.use([${seriesImportName}]);`);
           saveOldStyle(polygon);
         }
         setLabelStyle(polygon, getLabelStatesModels(seriesModel), {
+          labelFetcher: seriesModel,
           labelDataIndex: indices[j - 1],
           defaultText: data.getName(indices[j - 1]),
           inheritColor: style.fill
@@ -67030,12 +67539,12 @@ echarts.use([${seriesImportName}]);`);
       const cornerRadius = getSectorCornerRadius(itemModel.getModel("itemStyle"), sectorShape, true);
       extend(sectorShape, cornerRadius);
       each(SPECIAL_STATES, function(stateName) {
-        const state = sector.ensureState(stateName);
+        const state2 = sector.ensureState(stateName);
         const itemStyleModel = itemModel.getModel([stateName, "itemStyle"]);
-        state.style = itemStyleModel.getItemStyle();
+        state2.style = itemStyleModel.getItemStyle();
         const cornerRadius2 = getSectorCornerRadius(itemStyleModel, sectorShape);
         if (cornerRadius2) {
-          state.shape = cornerRadius2;
+          state2.shape = cornerRadius2;
         }
       });
       if (firstCreate) {
@@ -67081,21 +67590,33 @@ echarts.use([${seriesImportName}]);`);
       const labelMinAngle = normalLabelModel.get("minAngle") / 180 * Math.PI;
       const isNormalShown = normalLabelModel.get("show") && !(labelMinAngle != null && Math.abs(angle) < labelMinAngle);
       label.ignore = !isNormalShown;
+      const useHTML = normalLabelModel.get("renderMode") === "html";
       each(DISPLAY_STATES, (stateName) => {
         const labelStateModel = stateName === "normal" ? itemModel.getModel("label") : itemModel.getModel([stateName, "label"]);
         const isNormal = stateName === "normal";
-        const state = isNormal ? label : label.ensureState(stateName);
+        const state2 = isNormal ? label : label.ensureState(stateName);
         let text = seriesModel.getFormattedLabel(dataIndex, stateName);
         if (isNormal) {
           text = text || this.node.name;
         }
-        state.style = createTextStyle(labelStateModel, {}, null, stateName !== "normal", true);
+        state2.style = createTextStyle(labelStateModel, {}, null, stateName !== "normal", true);
         if (text) {
-          state.style.text = text;
+          state2.style.text = text;
         }
         const isShown = labelStateModel.get("show");
         if (isShown != null && !isNormal) {
-          state.ignore = !isShown;
+          state2.ignore = !isShown;
+        }
+        if (seriesModel.ecModel.supportsHTMLText) {
+          setHTMLLabel(
+            label,
+            state2.style,
+            labelStateModel,
+            stateName,
+            { labelFetcher: seriesModel, labelDataIndex: dataIndex },
+            useHTML,
+            isNormal || isShown == null ? isNormalShown : isShown
+          );
         }
         const labelPosition = getLabelAttr(labelStateModel, "position");
         const sectorState = isNormal ? sector : sector.states[stateName];
@@ -67131,10 +67652,10 @@ echarts.use([${seriesImportName}]);`);
             textAlign = needsFlip ? "left" : "right";
           }
         }
-        state.style.align = textAlign;
-        state.style.verticalAlign = getLabelAttr(labelStateModel, "verticalAlign") || "middle";
-        state.x = r * dx + layout3.cx;
-        state.y = r * dy + layout3.cy;
+        state2.style.align = textAlign;
+        state2.style.verticalAlign = getLabelAttr(labelStateModel, "verticalAlign") || "middle";
+        state2.x = r * dx + layout3.cx;
+        state2.y = r * dy + layout3.cy;
         let rotate2 = 0;
         if (rotateType === "radial") {
           rotate2 = normalizeRadian(-midAngle) + (needsFlip ? Math.PI : 0);
@@ -67143,7 +67664,7 @@ echarts.use([${seriesImportName}]);`);
         } else if (isNumber(rotateType)) {
           rotate2 = rotateType * Math.PI / 180;
         }
-        state.rotation = normalizeRadian(rotate2);
+        state2.rotation = normalizeRadian(rotate2);
       });
       function getLabelAttr(model, name) {
         const stateAttr = model.get(name);
@@ -68072,8 +68593,8 @@ echarts.use([${seriesImportName}]);`);
       }
     }
   }
-  function isTransitionAll(transition) {
-    return transition === "all";
+  function isTransitionAll(transition2) {
+    return transition2 === "all";
   }
   function applyPropsDirectly(el, allPropsFinal, clearStyle) {
     const styleOpt = allPropsFinal.style;
@@ -68216,7 +68737,7 @@ echarts.use([${seriesImportName}]);`);
     const elPropsInAttr = fromEl[mainAttr];
     let transFromPropsInAttr;
     if (elPropsInAttr) {
-      const transition = elOption.transition;
+      const transition2 = elOption.transition;
       const attrTransition = attrOpt.transition;
       if (attrTransition) {
         !transFromPropsInAttr && (transFromPropsInAttr = transFromProps[mainAttr] = {});
@@ -68230,7 +68751,7 @@ echarts.use([${seriesImportName}]);`);
             transFromPropsInAttr[key] = elVal;
           }
         }
-      } else if (isTransitionAll(transition) || indexOf(transition, mainAttr) >= 0) {
+      } else if (isTransitionAll(transition2) || indexOf(transition2, mainAttr) >= 0) {
         !transFromPropsInAttr && (transFromPropsInAttr = transFromProps[mainAttr] = {});
         const elPropsInAttrKeys = keys(elPropsInAttr);
         for (let i = 0; i < elPropsInAttrKeys.length; i++) {
@@ -68256,8 +68777,8 @@ echarts.use([${seriesImportName}]);`);
     }
   }
   function prepareTransformTransitionFrom(el, elOption, transFromProps) {
-    const transition = elOption.transition;
-    const transitionKeys = isTransitionAll(transition) ? TRANSFORMABLE_PROPS : normalizeToArray(transition || []);
+    const transition2 = elOption.transition;
+    const transitionKeys = isTransitionAll(transition2) ? TRANSFORMABLE_PROPS : normalizeToArray(transition2 || []);
     for (let i = 0; i < transitionKeys.length; i++) {
       const key = transitionKeys[i];
       if (key === "style" || key === "shape" || key === "extra") {
@@ -68678,13 +69199,13 @@ echarts.use([${seriesImportName}]);`);
     }
     applyKeyframeAnimation(el, elOption.keyframeAnimation, seriesModel);
   }
-  function updateElOnState(state, el, elStateOpt, styleOpt, attachedTxInfo) {
+  function updateElOnState(state2, el, elStateOpt, styleOpt, attachedTxInfo) {
     const elDisplayable = el.isGroup ? null : el;
-    const txCfgOpt = attachedTxInfo && attachedTxInfo[state].cfg;
+    const txCfgOpt = attachedTxInfo && attachedTxInfo[state2].cfg;
     if (elDisplayable) {
-      const stateObj = elDisplayable.ensureState(state);
+      const stateObj = elDisplayable.ensureState(state2);
       if (styleOpt === false) {
-        const existingEmphasisState = elDisplayable.getState(state);
+        const existingEmphasisState = elDisplayable.getState(state2);
         if (existingEmphasisState) {
           existingEmphasisState.style = null;
         }
@@ -68712,16 +69233,16 @@ echarts.use([${seriesImportName}]);`);
       updateZForEachState(elDisplayable, elOption, STATES[i]);
     }
   }
-  function updateZForEachState(elDisplayable, elOption, state) {
-    const isNormal = state === NORMAL;
+  function updateZForEachState(elDisplayable, elOption, state2) {
+    const isNormal = state2 === NORMAL;
     const elStateOpt = isNormal ? elOption : retrieveStateOption(
       elOption,
-      state
+      state2
     );
     const optZ2 = elStateOpt ? elStateOpt.z2 : null;
     let stateObj;
     if (optZ2 != null) {
-      stateObj = isNormal ? elDisplayable : elDisplayable.ensureState(state);
+      stateObj = isNormal ? elDisplayable : elDisplayable.ensureState(state2);
       stateObj.z2 = optZ2 || 0;
     }
   }
@@ -68789,11 +69310,11 @@ echarts.use([${seriesImportName}]);`);
     function getItemModel2(dataIndexInside) {
       return dataIndexInside === currDataIndexInside ? currItemModel || (currItemModel = data.getItemModel(dataIndexInside)) : data.getItemModel(dataIndexInside);
     }
-    function getItemStyleModel(dataIndexInside, state) {
-      return !data.hasItemOption ? seriesItemStyleModels[state] : dataIndexInside === currDataIndexInside ? currItemStyleModels[state] || (currItemStyleModels[state] = getItemModel2(dataIndexInside).getModel(PATH_ITEM_STYLE[state])) : getItemModel2(dataIndexInside).getModel(PATH_ITEM_STYLE[state]);
+    function getItemStyleModel(dataIndexInside, state2) {
+      return !data.hasItemOption ? seriesItemStyleModels[state2] : dataIndexInside === currDataIndexInside ? currItemStyleModels[state2] || (currItemStyleModels[state2] = getItemModel2(dataIndexInside).getModel(PATH_ITEM_STYLE[state2])) : getItemModel2(dataIndexInside).getModel(PATH_ITEM_STYLE[state2]);
     }
-    function getLabelModel(dataIndexInside, state) {
-      return !data.hasItemOption ? seriesLabelModels[state] : dataIndexInside === currDataIndexInside ? currLabelModels[state] || (currLabelModels[state] = getItemModel2(dataIndexInside).getModel(PATH_LABEL[state])) : getItemModel2(dataIndexInside).getModel(PATH_LABEL[state]);
+    function getLabelModel(dataIndexInside, state2) {
+      return !data.hasItemOption ? seriesLabelModels[state2] : dataIndexInside === currDataIndexInside ? currLabelModels[state2] || (currLabelModels[state2] = getItemModel2(dataIndexInside).getModel(PATH_LABEL[state2])) : getItemModel2(dataIndexInside).getModel(PATH_LABEL[state2]);
     }
     return function(dataIndexInside, payload) {
       currDataIndexInside = dataIndexInside;
@@ -69102,18 +69623,18 @@ echarts.use([${seriesImportName}]);`);
       }
     }
   }
-  function processTxInfo(elOption, state, attachedTxInfo) {
-    const stateOpt = !state ? elOption : retrieveStateOption(elOption, state);
-    const styleOpt = !state ? elOption.style : retrieveStyleOptionOnState(elOption, stateOpt, EMPHASIS);
+  function processTxInfo(elOption, state2, attachedTxInfo) {
+    const stateOpt = !state2 ? elOption : retrieveStateOption(elOption, state2);
+    const styleOpt = !state2 ? elOption.style : retrieveStyleOptionOnState(elOption, stateOpt, EMPHASIS);
     const elType = elOption.type === "html" ? "text" : elOption.type;
     let txCfg = stateOpt ? stateOpt.textConfig : null;
     const txConOptNormal = elOption.textContent;
-    let txConOpt = !txConOptNormal ? null : !state ? txConOptNormal : retrieveStateOption(txConOptNormal, state);
+    let txConOpt = !txConOptNormal ? null : !state2 ? txConOptNormal : retrieveStateOption(txConOptNormal, state2);
     if (styleOpt && // Because emphasis style has little info to detect legacy,
     // if normal is legacy, emphasis is trade as legacy.
     (attachedTxInfo.isLegacy || isEC4CompatibleStyle(styleOpt, elType, !!txCfg, !!txConOpt))) {
       attachedTxInfo.isLegacy = true;
-      const convertResult = convertFromEC4CompatibleStyle(styleOpt, elType, !state);
+      const convertResult = convertFromEC4CompatibleStyle(styleOpt, elType, !state2);
       if (!txCfg && convertResult.textConfig) {
         txCfg = convertResult.textConfig;
       }
@@ -69121,7 +69642,7 @@ echarts.use([${seriesImportName}]);`);
         txConOpt = convertResult.textContent;
       }
     }
-    if (!state && txConOpt) {
+    if (!state2 && txConOpt) {
       const txConOptNormal2 = txConOpt;
       !txConOptNormal2.type && (txConOptNormal2.type = "text");
       if (false) {
@@ -69131,16 +69652,16 @@ echarts.use([${seriesImportName}]);`);
         );
       }
     }
-    const info = !state ? attachedTxInfo.normal : attachedTxInfo[state];
+    const info = !state2 ? attachedTxInfo.normal : attachedTxInfo[state2];
     info.cfg = txCfg;
     info.conOpt = txConOpt;
   }
-  function retrieveStateOption(elOption, state) {
-    return !state ? elOption : elOption ? elOption[state] : null;
+  function retrieveStateOption(elOption, state2) {
+    return !state2 ? elOption : elOption ? elOption[state2] : null;
   }
-  function retrieveStyleOptionOnState(stateOptionNormal, stateOption, state) {
+  function retrieveStyleOptionOnState(stateOptionNormal, stateOption, state2) {
     let style = stateOption && stateOption.style;
-    if (style == null && state === EMPHASIS && stateOptionNormal) {
+    if (style == null && state2 === EMPHASIS && stateOptionNormal) {
       style = stateOptionNormal.styleEmphasis;
     }
     return style;
@@ -74845,12 +75366,12 @@ echarts.use([${seriesImportName}]);`);
           layoutPos
         );
         if (!inner18(el).isNew && layouted) {
-          const transition = elOption.transition;
+          const transition2 = elOption.transition;
           const animatePos = {};
           for (let k = 0; k < xy.length; k++) {
             const key = xy[k];
             const val = layoutPos[key];
-            if (transition && (isTransitionAll(transition) || indexOf(transition, key) >= 0)) {
+            if (transition2 && (isTransitionAll(transition2) || indexOf(transition2, key) >= 0)) {
               animatePos[key] = val;
             } else {
               el[key] = val;
@@ -75590,7 +76111,7 @@ echarts.use([${seriesImportName}]);`);
         if (!needRound[idx] || !isFinite(precision)) {
           return;
         }
-        valueWindow[idx] = round(valueWindow[idx], precision);
+        valueWindow[idx] = round2(valueWindow[idx], precision);
         valueWindow[idx] = mathMin4(dataExtent[1], mathMax4(dataExtent[0], valueWindow[idx]));
         if (percentWindow[idx] === percentExtent[idx]) {
           valueWindow[idx] = dataExtent[idx];
@@ -77256,8 +77777,8 @@ echarts.use([${seriesImportName}]);`);
         );
         dataZoomModel && snapshot.set(dataZoomModel.id, {
           dataZoomId: dataZoomModel.id,
-          startValue: isFinite(precision) ? round(minMax[0], precision) : minMax[0],
-          endValue: isFinite(precision) ? round(minMax[1], precision) : minMax[1]
+          startValue: isFinite(precision) ? round2(minMax[0], precision) : minMax[0],
+          endValue: isFinite(precision) ? round2(minMax[1], precision) : minMax[1]
         });
       }
       function findDataZoom(dimName, axisModel, ecModel2) {
@@ -77422,9 +77943,9 @@ echarts.use([${seriesImportName}]);`);
         triggerOn: "mousemove|click|mousewheel",
         alwaysShowContent: false,
         renderMode: "auto",
-        // 'auto' | 'html' | 'richText'
+        // 'auto' | 'html' | 'richText' | 'htmlCanvas'
         // whether restraint content inside viewRect.
-        // If renderMode: 'richText', default true.
+        // For 'richText' and 'htmlCanvas', default true.
         // If renderMode: 'html', defaults to `false` (for backward compat).
         confine: null,
         showDelay: 0,
@@ -77485,7 +78006,8 @@ echarts.use([${seriesImportName}]);`);
   // src/component/tooltip/helper.ts
   function shouldTooltipConfine(tooltipModel) {
     const confineOption = tooltipModel.get("confine");
-    return confineOption != null ? !!confineOption : tooltipModel.get("renderMode") === "richText";
+    const renderMode = tooltipModel.get("renderMode");
+    return confineOption != null ? !!confineOption : renderMode === "richText" || renderMode === "htmlCanvas";
   }
   function getComputedStyle(el, style) {
     const stl = el.currentStyle || document.defaultView && document.defaultView.getComputedStyle(el);
@@ -77810,11 +78332,30 @@ echarts.use([${seriesImportName}]);`);
 
   // src/component/tooltip/TooltipRichContent.ts
   var TooltipRichContent = class {
-    constructor(api) {
+    constructor(api, _htmlCanvas, supported) {
+      this._htmlCanvas = _htmlCanvas;
       this._show = false;
       this._styleCoord = [0, 0, 0, 0];
       this._alwaysShowContent = false;
       this._enterable = true;
+      this._revision = 0;
+      if (_htmlCanvas && supported) {
+        const body = this._body = api.getDom().ownerDocument.createElement("div");
+        body.style.whiteSpace = "pre";
+        body.style.width = "max-content";
+        body.onmouseenter = () => {
+          if (this._enterable) {
+            clearTimeout(this._hideTimeout);
+            this._show = this._inContent = true;
+          }
+        };
+        body.onmouseleave = () => {
+          if (this._enterable) {
+            this._inContent = false;
+            this.hideLater(this._hideDelay);
+          }
+        };
+      }
       this._zr = api.getZr();
       makeStyleCoord2(this._styleCoord, this._zr, api.getWidth() / 2, api.getHeight() / 2);
     }
@@ -77833,10 +78374,98 @@ echarts.use([${seriesImportName}]);`);
       this.el.show();
       this._show = true;
     }
+    formatHTML(model, params) {
+      const factory = this._body && model.get("htmlFormatter");
+      const previous = factory === this._factory ? this._previous : null;
+      this._factory = null;
+      this._previous = null;
+      if (isFunction(factory)) {
+        try {
+          const node = previous ? factory(params, previous) : factory(params);
+          if (node instanceof HTMLElement && !node.contains(this._body) && (!node.parentNode || node === previous && node.parentNode === this._body)) {
+            this._factory = factory;
+            this._previous = node;
+            return node;
+          }
+        } catch (e2) {
+          if (false) {
+            warn3("HTML tooltip factory failed. Using the tooltip formatter.");
+          }
+        }
+      }
+    }
+    /**
+     * Keep the same drawable and wrapper so hover updates do not detach focused controls.
+     * The regular formatter may also return detached nodes or literal text. Never use innerHTML.
+     */
+    _setBody(content, markup, model, borderColor) {
+      const body = this._body;
+      const textStyle = model.getModel("textStyle");
+      const css = body.style;
+      css.font = textStyle.getFont();
+      css.lineHeight = (textStyle.get("lineHeight") || 22) + "px";
+      css.color = textStyle.getTextColor() || "";
+      css.backgroundColor = model.get("backgroundColor");
+      css.borderStyle = "solid";
+      css.borderColor = convertToColorString(borderColor);
+      css.borderWidth = model.get("borderWidth") + "px";
+      css.borderRadius = model.get("borderRadius") + "px";
+      css.padding = normalizeCssArray(getPaddingFromTooltipModel(model, "richText")).join("px ") + "px";
+      if (isObject(content)) {
+        const nodes = isArray(content) ? content : [content];
+        let valid = true;
+        let identical = nodes.length === body.childNodes.length;
+        for (let i = 0; i < nodes.length; i++) {
+          const node = nodes[i];
+          if (!(node instanceof HTMLElement) || node.contains(body) || node.parentNode && node.parentNode !== body) {
+            valid = false;
+            break;
+          }
+          identical = identical && node === body.childNodes[i];
+        }
+        if (valid) {
+          if (!identical) {
+            body.replaceChildren.apply(body, nodes);
+          }
+        } else {
+          body.textContent = nodeText(content);
+        }
+      } else {
+        body.textContent = String(content == null ? "" : content).replace(
+          /\{(__EC_aUTo_\d+)\|([^}]*)\}/g,
+          (match, id, value) => {
+            const style = markup.richTextStyles[id];
+            return !style ? match : style.backgroundColor ? "\u25CF" : (style.padding ? "  " : "") + value;
+          }
+        );
+      }
+      this._hideDelay = model.get("hideDelay");
+      if (!this.el) {
+        this.el = new Text_default();
+        this._zr.add(this.el);
+      }
+      this.el.silent = !this._enterable;
+      this.el.z = model.get("z");
+      this.el.zlevel = model.get("zlevel") || 0;
+      this.el.setStyle({
+        html: body,
+        htmlRevision: ++this._revision,
+        text: body.textContent,
+        align: "left",
+        verticalAlign: "top"
+      });
+    }
     /**
      * Set tooltip content
      */
     setContent(content, markupStyleCreator, tooltipModel, borderColor, arrowPosition) {
+      if (this._body) {
+        this._setBody(content, markupStyleCreator, tooltipModel, borderColor);
+        return;
+      }
+      if (this._htmlCanvas && isObject(content)) {
+        content = nodeText(content);
+      }
       if (isObject(content)) {
         throwError(false ? "Passing DOM nodes as content is not supported in richText tooltip!" : "");
       }
@@ -77896,6 +78525,13 @@ echarts.use([${seriesImportName}]);`);
     }
     setEnterable(enterable) {
       this._enterable = enterable;
+      if (this._body) {
+        this._body.toggleAttribute("inert", !enterable);
+        this._body.style.pointerEvents = enterable ? "auto" : "none";
+        if (!enterable) {
+          this._inContent = false;
+        }
+      }
     }
     getSize() {
       const el = this.el;
@@ -77938,6 +78574,9 @@ echarts.use([${seriesImportName}]);`);
         this.el.hide();
       }
       this._show = false;
+      if (this._htmlCanvas) {
+        this._inContent = false;
+      }
     }
     hideLater(time) {
       if (this._show && !(this._inContent && this._enterable) && !this._alwaysShowContent) {
@@ -77955,9 +78594,18 @@ echarts.use([${seriesImportName}]);`);
     }
     dispose() {
       clearTimeout(this._hideTimeout);
-      this._zr.remove(this.el);
+      if (this._body) {
+        this._body.onmouseenter = this._body.onmouseleave = null;
+        this._body = null;
+        this._previous = null;
+        this._factory = null;
+      }
+      this.el && this._zr.remove(this.el);
     }
   };
+  function nodeText(content) {
+    return map(isArray(content) ? content : [content], (node) => node && node.textContent || "").join("");
+  }
   function mathMaxWith0(val) {
     return Math.max(0, val);
   }
@@ -77988,17 +78636,34 @@ echarts.use([${seriesImportName}]);`);
     constructor() {
       super(...arguments);
       this.type = _TooltipView.type;
+      this._requestId = 0;
     }
     static {
       this.type = "tooltip";
     }
     init(ecModel, api) {
-      if (env_default.node || !api.getDom()) {
+      if (!env_default.node && api.getDom()) {
+        this._updateRenderer(ecModel.getComponent("tooltip"), ecModel, api);
+      }
+    }
+    _updateRenderer(tooltipModel, ecModel, api) {
+      const mode = tooltipModel.get("renderMode");
+      const htmlCanvas = mode === "htmlCanvas";
+      const renderMode = mode === "htmlCanvas" ? "richText" : getTooltipRenderMode(mode);
+      if (this._tooltipContent && this._renderMode === renderMode && this._htmlCanvas === htmlCanvas) {
         return;
       }
-      const tooltipModel = ecModel.getComponent("tooltip");
-      const renderMode = this._renderMode = getTooltipRenderMode(tooltipModel.get("renderMode"));
-      this._tooltipContent = renderMode === "richText" ? new TooltipRichContent_default(api) : new TooltipHTMLContent_default(api, {
+      if (this._tooltipContent) {
+        clearTimeout(this._showTimout);
+        clearTimeout(this._refreshUpdateTimeout);
+        this._requestId++;
+        this._tooltipContent.dispose();
+        this._cbParamsList = null;
+        this._lastDataByCoordSys = null;
+      }
+      this._htmlCanvas = htmlCanvas;
+      this._renderMode = renderMode;
+      this._tooltipContent = renderMode === "richText" ? new TooltipRichContent_default(api, htmlCanvas, ecModel.supportsHTMLText) : new TooltipHTMLContent_default(api, {
         appendTo: tooltipModel.get("appendToBody", true) ? "body" : tooltipModel.get("appendTo", true)
       });
     }
@@ -78006,11 +78671,19 @@ echarts.use([${seriesImportName}]);`);
       if (env_default.node || !api.getDom()) {
         return;
       }
+      this._updateRenderer(tooltipModel, ecModel, api);
       this.group.removeAll();
       this._tooltipModel = tooltipModel;
       this._ecModel = ecModel;
       this._api = api;
       const tooltipContent = this._tooltipContent;
+      if (this._htmlCanvas && (!tooltipModel.get("show") || !tooltipModel.get("showContent"))) {
+        this._requestId++;
+        clearTimeout(this._showTimout);
+        tooltipContent.hide();
+        this._lastDataByCoordSys = null;
+        this._cbParamsList = null;
+      }
       tooltipContent.update(tooltipModel);
       tooltipContent.setEnterable(tooltipModel.get("enterable"));
       this._initGlobalListener();
@@ -78151,6 +78824,10 @@ echarts.use([${seriesImportName}]);`);
     }
     manuallyHideTip(tooltipModel, ecModel, api, payload) {
       const tooltipContent = this._tooltipContent;
+      if (this._htmlCanvas) {
+        this._requestId++;
+        clearTimeout(this._showTimout);
+      }
       if (this._tooltipModel) {
         tooltipContent.hideLater(this._tooltipModel.get("hideDelay"));
       }
@@ -78489,6 +79166,7 @@ echarts.use([${seriesImportName}]);`);
       }
       const tooltipContent = this._tooltipContent;
       tooltipContent.setEnterable(tooltipModel.get("enterable"));
+      const requestId = ++this._requestId;
       const formatter = tooltipModel.get("formatter");
       positionExpr = positionExpr || tooltipModel.get("position");
       let html = defaultHtml;
@@ -78500,7 +79178,10 @@ echarts.use([${seriesImportName}]);`);
         tooltipModel.get("defaultBorderColor", true)
       );
       const nearPointColor = nearPoint.color;
-      if (formatter) {
+      const node = this._htmlCanvas && tooltipContent instanceof TooltipRichContent_default && tooltipContent.formatHTML(tooltipModel, params);
+      if (node) {
+        html = node;
+      } else if (formatter) {
         if (isString(formatter)) {
           const useUTC = tooltipModel.ecModel.get("useUTC");
           const params0 = isArray(params) ? params[0] : params;
@@ -78509,10 +79190,10 @@ echarts.use([${seriesImportName}]);`);
           if (isTimeAxis) {
             html = format(params0.axisValue, html, useUTC);
           }
-          html = formatTpl(html, params, true);
+          html = formatTpl(html, params, !this._htmlCanvas);
         } else if (isFunction(formatter)) {
           const callback = bind(function(cbTicket, html2) {
-            if (cbTicket === this._ticket) {
+            if (cbTicket === this._ticket && requestId === this._requestId) {
               tooltipContent.setContent(html2, markupStyleCreator, tooltipModel, nearPointColor, positionExpr);
               this._updatePosition(
                 tooltipModel,
@@ -78671,7 +79352,8 @@ echarts.use([${seriesImportName}]);`);
         return;
       }
       clear(this, "_updatePosition");
-      this._tooltipContent.dispose();
+      this._requestId++;
+      this._tooltipContent && this._tooltipContent.dispose();
       unregister("itemTooltip", api);
       this._tooltipContent = null;
       this._tooltipModel = null;
@@ -78876,9 +79558,9 @@ echarts.use([${seriesImportName}]);`);
   }
   function createVisualMappings(option, stateList, supplementVisualOption) {
     const visualMappings = {};
-    each8(stateList, function(state) {
-      const mappings = visualMappings[state] = createMappings();
-      each8(option[state], function(visualData, visualType) {
+    each8(stateList, function(state2) {
+      const mappings = visualMappings[state2] = createMappings();
+      each8(option[state2], function(visualData, visualType) {
         if (!VisualMapping_default.isValidType(visualType)) {
           return;
         }
@@ -78886,7 +79568,7 @@ echarts.use([${seriesImportName}]);`);
           type: visualType,
           visual: visualData
         };
-        supplementVisualOption && supplementVisualOption(mappingOption, state);
+        supplementVisualOption && supplementVisualOption(mappingOption, state2);
         mappings[visualType] = new VisualMapping_default(mappingOption);
         if (visualType === "opacity") {
           mappingOption = clone(mappingOption);
@@ -78921,9 +79603,9 @@ echarts.use([${seriesImportName}]);`);
   }
   function applyVisual(stateList, visualMappings, data, getValueState, scope, dimension) {
     const visualTypesMap = {};
-    each(stateList, function(state) {
-      const visualTypes = VisualMapping_default.prepareVisualTypes(visualMappings[state]);
-      visualTypesMap[state] = visualTypes;
+    each(stateList, function(state2) {
+      const visualTypes = VisualMapping_default.prepareVisualTypes(visualMappings[state2]);
+      visualTypesMap[state2] = visualTypes;
     });
     let dataIndex;
     function getVisual(key) {
@@ -78958,9 +79640,9 @@ echarts.use([${seriesImportName}]);`);
   }
   function incrementalApplyVisual(stateList, visualMappings, getValueState, dim) {
     const visualTypesMap = {};
-    each(stateList, function(state) {
-      const visualTypes = VisualMapping_default.prepareVisualTypes(visualMappings[state]);
-      visualTypesMap[state] = visualTypes;
+    each(stateList, function(state2) {
+      const visualTypes = VisualMapping_default.prepareVisualTypes(visualMappings[state2]);
+      visualTypesMap[state2] = visualTypes;
     });
     return {
       progress: function progress(params, data) {
@@ -79596,6 +80278,12 @@ echarts.use([${seriesImportName}]);`);
         }, { disableBox: true }),
         z2: 10
       });
+      if (ecModel.supportsHTMLText && textStyleModel.get("renderMode") === "html") {
+        applyHTMLText(textEl, {
+          renderMode: "html",
+          htmlFormatter: textStyleModel.get("htmlFormatter")
+        }, { text: titleModel.get("text"), target: "title", componentIndex: titleModel.componentIndex });
+      }
       const textRect = textEl.getBoundingRect();
       const subText = titleModel.get("subtext");
       const subTextEl = new Text_default({
@@ -79607,6 +80295,12 @@ echarts.use([${seriesImportName}]);`);
         }, { disableBox: true }),
         z2: 10
       });
+      if (ecModel.supportsHTMLText && subtextStyleModel.get("renderMode") === "html") {
+        applyHTMLText(subTextEl, {
+          renderMode: "html",
+          htmlFormatter: subtextStyleModel.get("htmlFormatter")
+        }, { text: subText, target: "subtext", componentIndex: titleModel.componentIndex });
+      }
       const link = titleModel.get("link");
       const sublink = titleModel.get("sublink");
       const triggerEvent = titleModel.get("triggerEvent", true);
@@ -79627,7 +80321,9 @@ echarts.use([${seriesImportName}]);`);
         componentIndex: titleModel.componentIndex
       } : null;
       group.add(textEl);
-      subText && group.add(subTextEl);
+      if (subText || subTextEl.style.html) {
+        group.add(subTextEl);
+      }
       let groupRect = group.getBoundingRect();
       const layoutOption = titleModel.getBoxLayoutParams();
       layoutOption.width = groupRect.width;
@@ -79746,8 +80442,8 @@ echarts.use([${seriesImportName}]);`);
     /**
      * @param {boolean} state true: play, false: stop
      */
-    setPlayState(state) {
-      this.option.autoPlay = !!state;
+    setPlayState(state2) {
+      this.option.autoPlay = !!state2;
     }
     /**
      * @return {boolean} true: play, false: stop
@@ -84455,7 +85151,7 @@ echarts.use([${seriesImportName}]);`);
       labelPrecision = window2.valuePrecision;
     }
     const value = window2.value[extentIdx];
-    const valueStr = value == null || isNaN(value) ? "" : isOrdinalScale(scale3) || isTimeScale(scale3) ? scale3.getLabel({ value: Math.round(value) }) : isFinite(labelPrecision) ? round(value, labelPrecision, true) : value + "";
+    const valueStr = value == null || isNaN(value) ? "" : isOrdinalScale(scale3) || isTimeScale(scale3) ? scale3.getLabel({ value: Math.round(value) }) : isFinite(labelPrecision) ? round2(value, labelPrecision, true) : value + "";
     return isFunction(labelFormatter) ? labelFormatter(value, valueStr) : isString(labelFormatter) ? stringReplace(labelFormatter, "{value}", valueStr) : valueStr;
   }
   function getOtherDim(thisDim) {
@@ -84833,11 +85529,11 @@ echarts.use([${seriesImportName}]);`);
         const inactiveColor = this.get("inactiveColor");
         const itemSymbol = this.getItemSymbol();
         const defaultSymbol = itemSymbol || "roundRect";
-        each10(this.stateList, function(state) {
+        each10(this.stateList, function(state2) {
           const itemSize = this.itemSize;
-          let visuals = controller2[state];
+          let visuals = controller2[state2];
           if (!visuals) {
-            visuals = controller2[state] = {
+            visuals = controller2[state2] = {
               color: isCategory2 ? inactiveColor : [inactiveColor]
             };
           }
@@ -84999,8 +85695,8 @@ echarts.use([${seriesImportName}]);`);
      */
     completeVisualOption() {
       super.completeVisualOption.apply(this, arguments);
-      each(this.stateList, function(state) {
-        const symbolSize = this.option.controller[state].symbolSize;
+      each(this.stateList, function(state2) {
+        const symbolSize = this.option.controller[state2].symbolSize;
         if (symbolSize && symbolSize[0] !== symbolSize[1]) {
           symbolSize[0] = symbolSize[1] / 3;
         }
@@ -86144,7 +86840,7 @@ echarts.use([${seriesImportName}]);`);
       resetMethods[this._mode].call(this, this._pieceList);
       this._resetSelected(newOption, isInit);
       const categories = this.option.categories;
-      this.resetVisual(function(mappingOption, state) {
+      this.resetVisual(function(mappingOption, state2) {
         if (mode === "categories") {
           mappingOption.mappingMethod = "category";
           mappingOption.categories = clone(categories);
@@ -86153,7 +86849,7 @@ echarts.use([${seriesImportName}]);`);
           mappingOption.mappingMethod = "piecewise";
           mappingOption.pieceList = map(this._pieceList, function(piece) {
             piece = clone(piece);
-            if (state !== "inRange") {
+            if (state2 !== "inRange") {
               piece.visual = null;
             }
             return piece;
@@ -86179,19 +86875,19 @@ echarts.use([${seriesImportName}]);`);
       });
       each(visualTypesInPieces, function(v, visualType) {
         let exists = false;
-        each(this.stateList, function(state) {
-          exists = exists || has3(option, state, visualType) || has3(option.target, state, visualType);
+        each(this.stateList, function(state2) {
+          exists = exists || has3(option, state2, visualType) || has3(option.target, state2, visualType);
         }, this);
-        !exists && each(this.stateList, function(state) {
-          (option[state] || (option[state] = {}))[visualType] = visualDefault_default.get(
+        !exists && each(this.stateList, function(state2) {
+          (option[state2] || (option[state2] = {}))[visualType] = visualDefault_default.get(
             visualType,
-            state === "inRange" ? "active" : "inactive",
+            state2 === "inRange" ? "active" : "inactive",
             isCategory2
           );
         });
       }, this);
-      function has3(obj, state, visualType) {
-        return obj && obj[state] && obj[state].hasOwnProperty(visualType);
+      function has3(obj, state2, visualType) {
+        return obj && obj[state2] && obj[state2].hasOwnProperty(visualType);
       }
       super.completeVisualOption.apply(this, arguments);
     }
@@ -89447,7 +90143,11 @@ echarts.use([${seriesImportName}]);`);
     }
   }
   function installUniversalTransition(registers) {
-    registers.registerUpdateLifecycle("series:beforeupdate", (ecMOdel, api, params) => {
+    registers.registerUpdateLifecycle("series:beforeupdate", (ecModel, api, params) => {
+      const store = getUniversalTransitionGlobalStore(api);
+      if (ecModel.supportsHTMLText && params.optionChanged && store.oldSeries && !params.seriesTransition) {
+        prepareHTMLLabels(store.oldSeries, store.oldData, params.updatedSeries, getSeriesTransitionKey);
+      }
       each(normalizeToArray(params.seriesTransition), (transOpt) => {
         each(normalizeToArray(transOpt.to), (finder) => {
           const series = params.updatedSeries;
@@ -89461,6 +90161,9 @@ echarts.use([${seriesImportName}]);`);
     });
     registers.registerUpdateLifecycle("series:transition", (ecModel, api, params) => {
       const globalStore = getUniversalTransitionGlobalStore(api);
+      if (ecModel.supportsHTMLText && params.optionChanged) {
+        each(params.updatedSeries, animateHTMLLabels);
+      }
       if (globalStore.oldSeries && params.updatedSeries && params.optionChanged) {
         const transitionOpt = params.seriesTransition;
         if (transitionOpt) {
