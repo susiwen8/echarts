@@ -51,11 +51,32 @@ execFileSync(process.execPath,[zr+'build-demo.cjs'],{env:{
   ...process.env,HTML_TEXT_ESBUILD:process.env.HTML_TEXT_ESBUILD || resolve('node_modules/.bin/esbuild')
 }});
 copyFileSync(zr+'modes.js','site/modes.js');
+// The component examples localize sample data at runtime. Keep their source
+// bundle separate so ordinary gallery pages don't download six more charts.
+const sampleSources = {};
+const scripts = [];
+const styles = [];
+for (const name of ['calendar', 'matrix', 'geo', 'legend', 'angleAxis', 'gauge', 'component-demos']) {
+  const path = name === 'component-demos' ? name : 'examples/' + name;
+  const source = readFileSync(path + '.ts', 'utf8');
+  const css = readFileSync(path + '.css', 'utf8');
+  const {outputText} = ts.transpileModule(source, {compilerOptions: {
+    target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None, moduleDetection: ts.ModuleDetectionKind.Legacy
+  }});
+  sampleSources[name + '.ts'] = source;
+  sampleSources[name + '.js'] = outputText;
+  sampleSources[name + '.css'] = css;
+  scripts.push(outputText);
+  styles.push(css);
+}
 // Keep /en/ as a bookmark-compatible alias for the English default.
 for (const locale of ['', 'en/', 'zh/']) {
   const english = locale !== 'zh/';
   const dir = 'site/' + locale;
   mkdirSync(dir,{recursive:true});
+  writeFileSync(dir + 'component-demos.js', scripts.join('\n'));
+  writeFileSync(dir + 'component-demos.css', styles.join('\n'));
+  writeFileSync(dir + 'component-sources.js', 'const exampleSources = ' + JSON.stringify(sampleSources) + ';\n');
   function read(file) {
     const content=readFileSync(file,'utf8');
     if (!english) return content;
@@ -77,7 +98,7 @@ for (const locale of ['', 'en/', 'zh/']) {
   }
   writePage('modes.html',modes);
   const sources={};
-  for (const file of ['index.html','lab.html','benchmark.html','frameworks.html','series.html','source-viewer.js','demo.css']) {
+  for (const file of ['index.html','lab.html','components.html','benchmark.html','frameworks.html','series.html','source-viewer.js','demo.css']) {
     const source=read(file);
     if (file.endsWith('.html')) { writePage(file,source); continue; }
     if (file==='demo.css') sources[file]=source;

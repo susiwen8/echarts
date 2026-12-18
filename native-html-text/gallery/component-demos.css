@@ -1,0 +1,19 @@
+.component-demos #chart { height: 480px }
+.component-demos .intro, .component-demos .toolbar { flex-wrap: wrap }
+.component-demos .intro p { max-width: 710px }
+.component-demos .intro { margin: 26px 0 17px }
+.component-demos .lab-tabs { gap: 10px 26px }
+.component-demos .lab-tabs a { font: 600 14px/1.55 ui-monospace, monospace }
+.component-demos .modes { margin-right: 6px }
+.component-demos #summary { font: 12px/1.5 ui-monospace, monospace }
+.component-demos .metrics { gap: 6px 14px }
+.component-demos .source-head, .component-demos .source-head > div { flex-wrap: wrap }
+@media (max-width: 620px) {
+  .component-demos #chart { height: 500px }
+  .component-demos .actions, .component-demos .toolbar { flex-direction: row; flex-wrap: wrap }
+  .component-demos .toolbar, .component-demos .metrics { padding-inline: 12px }
+  .component-demos .lab-tabs { gap: 4px 18px }
+  .component-demos .intro { margin-block: 16px 10px }
+  .component-demos .intro h1 { font-size: 26px }
+  .component-demos .actions { gap: 8px }
+}

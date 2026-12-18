@@ -1,0 +1,9 @@
+.cx-cal-year, .cx-cal-month, .cx-cal-day {
+  display: block; color: #303455; text-align: center; pointer-events: none;
+  white-space: nowrap; font: 650 12px/18px system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.cx-cal-year { padding: 7px 16px; border-radius: 18px; background: #252652; color: white; font-size: 14px }
+.cx-cal-month { color: #5145cd; font-size: 14px }
+.cx-cal-month span { display: block; color: #626a85; font-weight: 500; font-size: 11px }
+.cx-cal-day { padding: 2px 5px; border-radius: 6px; background: #efedff; color: #4437ac }
+.cx-cal-day[data-weekend=true] { background: #dff6ef; color: #086958 }

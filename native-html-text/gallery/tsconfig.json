@@ -28,6 +28,7 @@
   },
   "include": [
     "*.ts",
+    "examples/*.ts",
     "frameworks/*.ts",
     "frameworks/*.tsx"
   ]

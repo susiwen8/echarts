@@ -3,6 +3,7 @@
   "打开 HTML 标签示例": "Open the HTML label gallery",
   "探索 Apache ECharts 6 的 24 个 HTML-in-Canvas 标签示例，查看 TypeScript、切换原生标签并导出 PNG。": "Explore 24 HTML-in-Canvas examples for Apache ECharts 6. Inspect the TypeScript, compare native labels and export PNGs.",
   "接入文档": "Docs",
+  "组件示例": "Components",
   "框架组件": "Frameworks",
   "模板与性能": "Templates & benchmarks",
   "24 个 ECharts 示例，切换 HTML 快照和原生标签，查看对应的 TypeScript 源码。": "Explore 24 charts, compare HTML snapshots with native labels and inspect the TypeScript.",

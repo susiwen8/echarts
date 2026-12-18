@@ -43,7 +43,24 @@
     return !!document.querySelector('#examples [aria-current][data-series]');
   }
 
+  const components = document.body.classList.contains('component-demos');
+  function selectComponent() {
+    const name = document.body.dataset.scene;
+    for (const button of files) {
+      if (button.dataset.file !== 'component-demos.ts') {
+        button.textContent = button.dataset.file = name + '.' + button.dataset.file.split('.').pop();
+      }
+    }
+    file = panel.querySelector('[aria-pressed=true]').dataset.file;
+  }
+  if (components) selectComponent();
+
   function showChart() {
+    if (components) {
+      locate(file === 'component-demos.ts' ? 'async function render(' : file.endsWith('.css') ? '.cx-'
+        : 'function ' + document.body.dataset.scene + 'Option(');
+      return;
+    }
     if (document.body.classList.contains('lab')) {
       const scene = document.body.dataset.scene;
       const styles = {edit:'input', market:'quote', org:'person', morph:'pill', components:'tag'};
@@ -132,8 +149,10 @@
     mode.addEventListener('click',()=>{ if (!panel.hidden) showFile('main.ts'); });
   }
   window.addEventListener('hashchange', () => {
+    if (components) selectComponent();
     if (panel.hidden) return;
-    if (chartButton && !files[0].dataset.file.startsWith(sourceBase() + '.')) showFile(file);
+    if (components) showFile(file);
+    else if (chartButton && !files[0].dataset.file.startsWith(sourceBase() + '.')) showFile(file);
     else showChart();
   });
   copy.onclick = async () => {

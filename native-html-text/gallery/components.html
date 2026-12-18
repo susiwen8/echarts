@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>组件示例 · ECharts · HTMLText</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="demo.css">
+  <script defer src="language.js"></script>
+  <script defer src="echarts.js"></script>
+  <link rel="stylesheet" href="component-demos.css">
+  <script defer src="component-demos.js"></script>
+  <script defer src="component-sources.js"></script>
+  <script defer src="source-viewer.js"></script>
+</head>
+
+<body class="lab component-demos">
+<header><div class="wrap row">
+  <a class="brand" href="index.html"><img width="34" height="34" src="icon.svg" alt="">ECharts · HTMLText</a>
+  <nav><a href="index.html">返回图表示例</a><a href="lab.html#components">组件联动</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro row">
+    <div><h1 id="headline">组件示例</h1><p id="hint"></p></div>
+    <div class="actions">
+      <div class="modes"><button id="native" aria-pressed="true">HTMLText</button>
+        <button id="plain" aria-pressed="false">普通文字</button></div>
+      <button class="primary" id="save" disabled>导出 PNG</button>
+    </div>
+  </div>
+  <nav class="lab-tabs" aria-label="组件示例">
+    <a href="#calendar">calendar</a><a href="#matrix">matrix</a><a href="#geo">geo</a>
+    <a href="#legend">legend</a><a href="#angleAxis">angleAxis</a><a href="#gauge">gauge</a>
+  </nav>
+  <section>
+    <div class="toolbar row">
+      <h2 id="metric" aria-live="polite"></h2>
+      <button id="update"></button>
+    </div>
+    <div id="chart" role="group"></div>
+    <div class="metrics row"><span id="status" role="status"></span><span id="summary"></span><span>模拟数据</span></div>
+  </section>
+  <div class="notes row"><p id="notice" role="status"></p>
+    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><span>查看示例源码</span></button>
+  </div>
+  <section id="sourcePanel" aria-label="示例源码" hidden>
+    <div class="row source-head">
+      <div><button data-file="calendar.ts" aria-pressed="true">calendar.ts</button>
+        <button data-file="calendar.js">calendar.js</button><button data-file="calendar.css">calendar.css</button>
+        <button data-file="component-demos.ts">component-demos.ts</button></div>
+      <button id="copySource"><span role="status">复制源码</span></button>
+    </div>
+    <pre tabindex="0" aria-label="源码内容"><code id="sourceCode"></code></pre>
+  </section>
+</main>
+</body>
+</html>

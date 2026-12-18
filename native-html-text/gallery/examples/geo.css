@@ -1,0 +1,12 @@
+.cx-geo-label {
+  display: grid; justify-items: center; white-space: nowrap; color: #393575;
+  font: 620 13px/1.35 system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.cx-geo-label strong { font-size: 24px; color: #241f65; letter-spacing: -.7px }
+.cx-geo-label[data-state=emphasis], .cx-geo-label[data-state=select] {
+  background: #fff; border-radius: 10px; padding: 3px 9px; color: #056b5a;
+}
+.cx-geo-label[data-state=select] { background: #09584d; color: #fff }
+.cx-geo-label[data-state=select] strong { color: #fff }
+.cx-geo-label[data-compact=true] { font-size: 10px; padding: 1px 3px }
+.cx-geo-label[data-compact=true] strong { font-size: 17px }

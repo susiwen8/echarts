@@ -1,0 +1,17 @@
+.cx-angle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 8px;
+  padding: 5px 9px;
+  background: #eef0fc;
+  color: #4943a6;
+  font: 600 12px/17px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.cx-angle-label strong { color: #232855; font-size: 14px }
+.cx-angle-label[data-small=true] { flex-direction: column; gap: 0; padding: 3px 6px }
+.cx-angle-label[data-small=true] strong { font-size: 12px }
+.cx-angle-label[data-peak=true] { background: #116f61; color: #d7fff1 }
+.cx-angle-label[data-peak=true] strong { color: white }

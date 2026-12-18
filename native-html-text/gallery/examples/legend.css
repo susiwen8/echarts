@@ -1,0 +1,11 @@
+.cx-legend-route, .cx-legend-action, .cx-legend-page {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  white-space: nowrap; font: 600 12px/22px system-ui, sans-serif;
+  color: #283351; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.cx-legend-route { justify-content: flex-start }
+.cx-legend-route b { background: #f2f4f9; padding-inline: 6px; border-radius: 6px }
+.cx-legend-route[data-muted=true] { color: #959db0; text-decoration: line-through }
+.cx-legend-action { background: #eceafe; color: #4a40be; width: 48px; border-radius: 6px }
+.cx-legend-action.hover { background: #5145cd; color: white }
+.cx-legend-page { width: 40px; border-radius: 12px; background: #dcf5ee; color: #126458 }

@@ -4,6 +4,46 @@ const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
+async function checkComponents(page, url, supported) {
+    const checks = {
+        calendar: ['cal-year', 'cal-month', 'cal-day'], matrix: ['mat-room', 'mat-day', 'mat-cell', 'mat-corner'],
+        geo: ['geo-label'], legend: ['legend-route', 'legend-page', 'legend-action'],
+        angleAxis: ['angle-label'], gauge: ['gauge-tick', 'gauge-detail', 'gauge-title']
+    };
+    const ready = () => page.waitForSelector('#save:enabled');
+    const leaves = page.locator('#chart canvas [drawable]');
+    await page.goto(url + '#calendar');
+    for (const [name, classes] of Object.entries(checks)) {
+        await page.click('.lab-tabs a[href="#' + name + '"]');
+        await page.waitForSelector('body[data-scene="' + name + '"]');
+        await ready();
+        assert.equal(await page.locator('#status').getAttribute('data-mode'), supported ? 'html' : 'text');
+        if (supported) {
+            for (const cls of classes) assert.ok(await page.locator('#chart canvas .cx-' + cls).count(), cls);
+        }
+        else assert.equal(await leaves.count(), 0);
+        const metric = page.locator('#metric');
+        const before = await metric.innerText();
+        await page.click('#update');
+        await ready();
+        assert.notEqual(await metric.innerText(), before);
+        assert.equal(await page.locator('#notice').innerText(), '');
+        if (!supported) {
+            assert.equal(await leaves.count(), 0);
+            continue;
+        }
+        await page.click('#plain');
+        await ready();
+        assert.equal(await leaves.count(), 0);
+        await page.click('#native');
+        await ready();
+        assert.ok(await leaves.count());
+        await page.click('#toggleSource');
+        assert.ok((await page.locator('#sourceCode .current').innerText()).includes('function ' + name + 'Option('));
+        await page.click('#toggleSource');
+    }
+}
+
 async function checkLab(page, url) {
     const ready = () => page.waitForSelector('#save:enabled');
     const go = async scene => {
@@ -157,6 +197,7 @@ async function run() {
         const url = file => pathToFileURL(path.resolve(__dirname,'site',file)).href;
         await checkTransitions(page, url('index.html'));
         await checkLab(page, url('lab.html'));
+        for (const locale of ['', 'zh/']) await checkComponents(page, url(locale + 'components.html'), true);
         const children = page.locator('#chart canvas [drawable]');
         const wait = async (expected) => page.waitForFunction(n =>
             document.querySelectorAll('#chart canvas [drawable]').length === n,expected);
@@ -261,6 +302,7 @@ async function run() {
         await page.waitForSelector('#status[data-mode="native"]');
         assert.equal(await children.count(),0);
         assert.ok(await page.locator('#cssMode').isDisabled());
+        await checkComponents(page, url('components.html'), false);
         assert.deepEqual(errors,[]);
         console.log('Fallback passed');
     } finally { await browser.close(); }

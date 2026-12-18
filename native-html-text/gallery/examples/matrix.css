@@ -1,0 +1,12 @@
+.cx-mat-day, .cx-mat-room, .cx-mat-corner, .cx-mat-cell {
+  display: block; white-space: nowrap; pointer-events: none; color: #39415e;
+  font: 650 12px/18px system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.cx-mat-day { padding: 2px 4px; background: white; border: 1px solid #e1e5f2; border-radius: 6px }
+.cx-mat-corner { color: #4437ac }
+.cx-mat-room:not(.small)::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; background: #a399ec;
+  margin-right: 7px; border-radius: 50%;
+}
+.cx-mat-cell { color: #343956; font-size: 14px }
+.cx-mat-cell[data-high=true] { color: #086958 }

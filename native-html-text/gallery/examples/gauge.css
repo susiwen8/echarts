@@ -1,0 +1,36 @@
+.cx-gauge-tick, .cx-gauge-title, .cx-gauge-detail {
+  display: inline-block;
+  font: 650 13px/18px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cx-gauge-tick {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #eef0f8;
+  color: #535e7c;
+}
+.cx-gauge-tick[data-reached=true] { background: #dff6ee; color: #0f6b5d }
+.cx-gauge-detail { color: #242850; font-size: 54px; font-weight: 750; line-height: 1.1; letter-spacing: -2px }
+.cx-gauge-detail[data-narrow=true] { font-size: 36px }
+.cx-gauge-title { display: inline-flex; align-items: center; gap: 9px; color: #535e7c }
+.cx-gauge-title span {
+  position: relative;
+  width: 23px;
+  height: 12px;
+  border: 1.5px solid #188470;
+  border-radius: 3px;
+  background: linear-gradient(to right, #188470 var(--charge), transparent var(--charge)) content-box;
+  padding: 1px;
+}
+.cx-gauge-title span::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  left: calc(100% + 2px);
+  width: 2px;
+  height: 50%;
+  border-radius: 0 1px 1px 0;
+  background: #188470;
+}

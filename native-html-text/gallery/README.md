@@ -2,6 +2,18 @@
 
 [中文](https://susiwen8.github.io/echarts/gallery/zh/) · [English](https://susiwen8.github.io/echarts/gallery/)
 
+The [component gallery](https://susiwen8.github.io/echarts/gallery/components.html) has six additional examples with simulated data.
+Update each chart, compare HTMLText with plain text or export a 2× PNG. Each tab has a direct link and its own TypeScript, JavaScript and CSS source. The shared page in `component-demos.ts` supplies the rendering mode, locale, data step and DOM helper.
+
+| Example | Native labels |
+| --- | --- |
+| [Cycling calendar](https://susiwen8.github.io/echarts/gallery/components.html#calendar) | Year totals, month subtotals and weekdays |
+| [Room bookings](https://susiwen8.github.io/echarts/gallery/components.html#matrix) | Column, row, corner and body labels |
+| [Parking by district](https://susiwen8.github.io/echarts/gallery/components.html#geo) | Region names and occupancy in normal, hover and selected states on an embedded fictional map |
+| [Ridership by route](https://susiwen8.github.io/echarts/gallery/components.html#legend) | Selectable items, page counter, all and inverse selectors |
+| [Wind rose](https://susiwen8.github.io/echarts/gallery/components.html#angleAxis) | Angled axis ticks showing direction and share |
+| [E-bike battery](https://susiwen8.github.io/echarts/gallery/components.html#gauge) | Scale, title and charge readout |
+
 The 24 chart examples share data, CSS and templates adapted
 from the MIT-licensed echarts-html-label gallery. See LICENSE-MIT.txt.
 The browser loads ECharts and ZRender built from the native forks. No extension
