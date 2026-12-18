@@ -15,7 +15,18 @@ async function run() {
         const children = page.locator('#chart canvas [drawable]');
         const wait = async (expected) => page.waitForFunction(n =>
             document.querySelectorAll('#chart canvas [drawable]').length === n,expected);
-        for (const locale of ['', 'en/']) {
+        for (const locale of ['', 'en/', 'zh/']) {
+            const english = locale !== 'zh/';
+            for (const [file,hash] of [['index.html','#bar'],['frameworks.html','#react'],
+                ['benchmark.html',''],['modes.html','#auto']]) {
+                const suffix = '?preview=1' + hash;
+                await page.goto(url(locale+file)+suffix);
+                const lang = page.locator('header .language');
+                assert.equal(await page.locator('html').getAttribute('lang'),english ? 'en' : 'zh-CN');
+                assert.equal(await lang.evaluate(a=>a.href),url((english?'zh/':'')+file)+suffix);
+            }
+        }
+        for (const locale of ['', 'zh/']) {
             await page.goto(url(locale+'index.html')+'#bar');
             const ids = await page.locator('#examples a').evaluateAll(links=>links.map(a=>a.hash));
             assert.equal(new Set(ids).size,24);
@@ -32,7 +43,7 @@ async function run() {
                 await page.click('#cssMode');
                 await page.waitForSelector('#status[data-mode="html"]');
             }
-            console.log(locale||'zh/',ids.length,'charts and plain text');
+            console.log(locale||'en/',ids.length,'charts and plain text');
             await page.click('#toggleSource');
             for (const file of ['native.ts','hosts.ts','layout.ts','demo.ts','demo.js','demo.css']) {
                 await page.click('[data-file="'+file+'"]');
@@ -54,7 +65,7 @@ async function run() {
                 await page.click('#frameworks a[href="#'+name+'"]');
                 await page.waitForSelector('#frameworks a[href="#'+name+'"][aria-current]');
                 for (const id of ['declarative','imperative']) {
-                    console.log(locale||'zh/',name,id);
+                    console.log(locale||'en/',name,id);
                     await page.click('#'+id);
                     await page.waitForSelector('#status[data-mode="html"]');
                     await wait(5);

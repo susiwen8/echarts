@@ -42,7 +42,7 @@ const terms = Object.keys(translations).sort((a, b) => b.length - a.length);
 const pattern = new RegExp(terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gu');
 
 const zr = '../../../zrender/native-html-text/';
-mkdirSync('site/en',{recursive:true});
+mkdirSync('site',{recursive:true});
 copyFileSync('../echarts.js','site/echarts.js');
 copyFileSync('LICENSE-MIT.txt','site/LICENSE-MIT.txt');
 await build({entryPoints:[zr+'../src/all.ts'],bundle:true,globalName:'zrender',
@@ -51,8 +51,11 @@ execFileSync(process.execPath,[zr+'build-demo.cjs'],{env:{
   ...process.env,HTML_TEXT_ESBUILD:process.env.HTML_TEXT_ESBUILD || resolve('node_modules/.bin/esbuild')
 }});
 copyFileSync(zr+'modes.js','site/modes.js');
-for (const english of [false,true]) {
-  const dir=english ? 'site/en/' : 'site/';
+// Keep /en/ as a bookmark-compatible alias for the English default.
+for (const locale of ['', 'en/', 'zh/']) {
+  const english = locale !== 'zh/';
+  const dir = 'site/' + locale;
+  mkdirSync(dir,{recursive:true});
   function read(file) {
     const content=readFileSync(file,'utf8');
     if (!english) return content;
@@ -64,13 +67,19 @@ for (const english of [false,true]) {
   let modes=readFileSync(zr+'modes.html','utf8')
     .replace('<header>', '<header><a href="index.html">← ECharts</a>')
     .replace('</nav>', '</nav><script defer src="language.js"></script>');
-  if (english) modes=modes.replace('lang="zh-CN"','lang="en"').replaceAll('src="zrender.js"','src="../zrender.js"')
-    .replace('src="modes.js"','src="../modes.js"');
-  writeFileSync(dir+'modes.html',modes);
+  if (english) modes=modes.replace('lang="zh-CN"','lang="en"');
+  function writePage(file, html) {
+    const root = locale ? '../' : '';
+    const alternate = english ? root + 'zh/' : '../';
+    const page = html.replace(/src="(echarts|zrender|modes)\.js"/g, `src="${root}$1.js"`)
+      .replace('src="language.js"', `data-alternate="${alternate}" src="language.js"`);
+    writeFileSync(dir+file,page);
+  }
+  writePage('modes.html',modes);
   const sources={};
   for (const file of ['index.html','benchmark.html','frameworks.html','series.html','source-viewer.js','demo.css']) {
-    let source=read(file);
-    if (file.endsWith('.html') && english) source=source.replace('src="echarts.js"','src="../echarts.js"');
+    const source=read(file);
+    if (file.endsWith('.html')) { writePage(file,source); continue; }
     if (file==='demo.css') sources[file]=source;
     writeFileSync(dir+file,source);
   }

@@ -1,6 +1,6 @@
 # Native HTMLText gallery
 
-[中文](https://susiwen8.github.io/echarts/gallery/) · [English](https://susiwen8.github.io/echarts/gallery/en/)
+[中文](https://susiwen8.github.io/echarts/gallery/zh/) · [English](https://susiwen8.github.io/echarts/gallery/)
 
 The 24 chart examples share data, CSS, templates and host/layout helpers adapted
 from the MIT-licensed echarts-html-label gallery. See LICENSE-MIT.txt.

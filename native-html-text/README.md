@@ -12,7 +12,7 @@
 
 ## 完整图表集
 
-- [中文示例](https://susiwen8.github.io/echarts/gallery/) · [English](https://susiwen8.github.io/echarts/gallery/en/) · [ZRender 模式对比](https://susiwen8.github.io/echarts/gallery/modes.html#auto)
+- [中文示例](https://susiwen8.github.io/echarts/gallery/zh/) · [English](https://susiwen8.github.io/echarts/gallery/) · [ZRender 模式对比](https://susiwen8.github.io/echarts/gallery/modes.html#auto)
 - [Vue、React、Svelte](https://susiwen8.github.io/echarts/gallery/frameworks.html) · [10 种模板与五档性能测试](https://susiwen8.github.io/echarts/gallery/benchmark.html)
 
 24 个图表示例使用原生分支。部分系列需要在布局完成后通过示例代码访问宿主图元。自动避让和快照选择也在示例层实现，详见 [构建和 API 边界](./gallery/README.md)。
