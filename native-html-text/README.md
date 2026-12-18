@@ -10,6 +10,13 @@
 
 三个示例均支持在页面内查看 TypeScript 和 CSS、导出 PNG。构建后也可在本地打开 [showcase/index.html](./showcase/index.html)。浏览器回归脚本会检查三个场景的原生控件、文字方向、字体、焦点、ARIA 及导出像素。另见 [英文设计说明、兼容范围与性能数据](./REPORT.md)。
 
+## 完整图表集
+
+- [中文示例](https://susiwen8.github.io/echarts/gallery/) · [English](https://susiwen8.github.io/echarts/gallery/en/) · [ZRender 模式对比](https://susiwen8.github.io/echarts/gallery/modes.html#auto)
+- [Vue、React、Svelte](https://susiwen8.github.io/echarts/gallery/frameworks.html) · [10 种模板与五档性能测试](https://susiwen8.github.io/echarts/gallery/benchmark.html)
+
+24 个图表示例使用原生分支。部分系列需要在布局完成后通过示例代码访问宿主图元。自动避让和快照选择也在示例层实现，详见 [构建和 API 边界](./gallery/README.md)。
+
 ## 快速运行
 
 将两个分支克隆到同一个父目录。以下命令只构建演示用浏览器包，无需安装整套上游开发依赖。需要 Node.js、npm 和 Git，首次构建通过 npx 获取 esbuild 0.28.2。

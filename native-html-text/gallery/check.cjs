@@ -1,0 +1,94 @@
+// Browser regression for the generated bilingual gallery.
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+async function run() {
+    const browser = await chromium.launch({channel:'chrome'});
+    try {
+        const page = await browser.newPage({viewport:{width:1280,height:900}});
+        page.setDefaultTimeout(15000);
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const url = file => pathToFileURL(path.resolve(__dirname,'site',file)).href;
+        const children = page.locator('#chart canvas [drawable]');
+        const wait = async (expected) => page.waitForFunction(n =>
+            document.querySelectorAll('#chart canvas [drawable]').length === n,expected);
+        for (const locale of ['', 'en/']) {
+            await page.goto(url(locale+'index.html')+'#bar');
+            const ids = await page.locator('#examples a').evaluateAll(links=>links.map(a=>a.hash));
+            assert.equal(new Set(ids).size,24);
+            for (const hash of ids) {
+                await page.evaluate(hash=>location.hash=hash,hash);
+                await page.waitForFunction(hash =>
+                    document.querySelector('#examples [aria-current]')?.hash===hash &&
+                    document.querySelector('#status').dataset.mode==='html' &&
+                    !document.getElementById('save').disabled,hash);
+                assert.ok(await children.count(),hash);
+                assert.equal(await page.locator('#notice').innerText(),'');
+                await page.click('#richMode');
+                await wait(0);
+                await page.click('#cssMode');
+                await page.waitForSelector('#status[data-mode="html"]');
+            }
+            console.log(locale||'zh/',ids.length,'charts and plain text');
+            await page.click('#toggleSource');
+            for (const file of ['native.ts','hosts.ts','layout.ts','demo.ts','demo.js','demo.css']) {
+                await page.click('[data-file="'+file+'"]');
+                assert.ok((await page.locator('#sourceCode').textContent()).length>500);
+            }
+            const png=await page.evaluate(async()=>{
+                let data;
+                HTMLAnchorElement.prototype.click=function(){data=this.href;};
+                document.getElementById('save').click();
+                for (let n=0;n<100 && !data;n++) await new Promise(r=>setTimeout(r,50));
+                const image=new Image();
+                image.src=data;
+                await image.decode();
+                return image.width/document.getElementById('chart').clientWidth;
+            });
+            assert.equal(png,3);
+            await page.goto(url(locale+'frameworks.html'));
+            for (const name of ['vue','react','svelte']) {
+                await page.click('#frameworks a[href="#'+name+'"]');
+                for (const id of ['declarative','imperative']) {
+                    await page.click('#'+id);
+                    await wait(5);
+                    await page.click('#change');
+                    await page.waitForFunction(amount=>document.querySelector('canvas b')?.textContent===amount,
+                        id==='declarative'?'854':'721');
+                }
+            }
+            await page.goto(url(locale+'modes.html')+'#auto');
+            for (const [mode,n] of [['auto',2],['snapshot',0],['live',4]]) {
+                await page.click('nav a[href="#'+mode+'"]');
+                await page.waitForFunction(n=>document.querySelector('#counts').textContent.startsWith('Live DOM '+n),n);
+                await wait(n);
+                if (n) {
+                    const button=page.locator('canvas button').first();
+                    const old=await button.textContent();
+                    await button.focus();
+                    await page.keyboard.press('Enter');
+                    assert.notEqual(await button.textContent(),old);
+                    assert.ok(await button.evaluate(el=>el===document.activeElement));
+                }
+            }
+            await page.goto(url(locale+'benchmark.html'));
+            assert.equal(await page.locator('#gallery button').count(),10);
+            await page.click('#run');
+            await page.waitForFunction(()=>document.querySelectorAll('#rows tr').length===5 &&
+                !document.querySelector('#run').disabled,null,{timeout:120000});
+            assert.ok(await children.count()<=60);
+            console.log('Source, 3x export, framework labels, DOM controls, five benchmark sizes passed');
+        }
+        await page.addInitScript(()=>{delete CanvasRenderingContext2D.prototype.drawElementImage;});
+        await page.goto(url('index.html')+'#bar');
+        await page.waitForSelector('#status[data-mode="native"]');
+        assert.equal(await children.count(),0);
+        assert.ok(await page.locator('#cssMode').isDisabled());
+        assert.deepEqual(errors,[]);
+        console.log('Fallback passed');
+    } finally { await browser.close(); }
+}
+run().catch(error=>{console.error(error);process.exitCode=1;});

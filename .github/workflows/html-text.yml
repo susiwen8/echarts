@@ -43,3 +43,20 @@ jobs:
           cp dist/echarts.min.js native-html-text/baseline.js
           echo 'b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0  native-html-text/baseline.js' | sha256sum -c -
       - run: node native-html-text/check.cjs ${{ matrix.engine }} --benchmark
+      - name: Check out the native ZRender examples
+        if: matrix.engine == 'chrome'
+        uses: actions/checkout@v6
+        with:
+          repository: susiwen8/zrender
+          ref: 543386bd67c303c6ecd0b63f94018c3d3de8928b
+          path: .gallery-zrender
+          persist-credentials: false
+      - name: Verify bilingual gallery and keyboard controls
+        if: matrix.engine == 'chrome'
+        run: |
+          mv .gallery-zrender ../zrender
+          cd native-html-text/gallery
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test

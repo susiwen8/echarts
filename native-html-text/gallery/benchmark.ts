@@ -1,0 +1,149 @@
+(() => {
+  const {echarts} = window as unknown as {echarts:typeof import('echarts')};
+  const { badge, trend, progress, ranking, sparkline, avatar, table, kpi, markdown, math } = templatesHTML;
+  const templates = {
+    badge: (p: Point) => badge('ID ' + (p.dataIndex+1)),
+    trend: (p: Point) => trend(Math.round(p.y-50)),
+    progress: (p: Point) => progress(Math.round(p.y)),
+    ranking: (p: Point) => ranking(p.dataIndex+1, '渠道'),
+    sparkline: (p: Point) => sparkline([12, 25, 20, 42, 38, Math.round(p.y)]),
+    avatar: (p: Point) => avatar('用户 ' + (p.dataIndex+1)),
+    table: (p: Point) => table([['X', p.x.toFixed(1)], ['Y', p.y.toFixed(1)]]),
+    kpi: (p: Point) => kpi('得分', Math.round(p.y), {delta:Math.round(p.y-50)}),
+    markdown: (p: Point) => markdown('**分组** *' + (p.dataIndex%10+1) + '*'),
+    math: (p: Point) => math('x_{' + (p.dataIndex+1) + '} = ' + p.x.toFixed(1))
+  };
+  type Name = keyof typeof templates;
+  let name: Name = 'trend';
+  const el = (id:string) => document.getElementById(id)!;
+  const count = el('count') as HTMLSelectElement;
+  const large = el('large') as HTMLInputElement;
+  const lod = el('lod') as HTMLInputElement;
+  const rows = el('rows') as HTMLTableSectionElement;
+  const chart = echarts.init(el('chart'),null,{renderer:'canvas'});
+  let view: ReturnType<typeof createViewportLabels> | undefined;
+  let running = false;
+  let revision = 0;
+  const buttons = new Map<Name, HTMLButtonElement>();
+  const ms = (n:number) => n.toFixed(2)+' ms';
+  const frame = () => new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+
+  for (const key of Object.keys(templates) as Name[]) {
+    const button = document.createElement('button');
+    button.append(templates[key]({x:36.7,y:72,dataIndex:2}), key);
+    button.onclick = () => { name = key; void render(); };
+    buttons.set(key,button);
+    el('gallery').append(button);
+  }
+
+  function display(stats: Stats) {
+    const readings = el('readings');
+    readings.replaceChildren();
+    for (const [caption,value] of [
+      ['视口内点数',stats.visible],['显示标签',stats.rendered+stats.reused],
+      ['新绘制',stats.rendered],['复用',stats.reused],
+      ['标签耗时',ms(stats.elapsedMs)],['节点数',stats.nodes]
+    ]) {
+      const label = document.createElement('span');
+      const number = document.createElement('b');
+      number.textContent = String(value);
+      label.append(String(caption),number);
+      readings.append(label);
+    }
+    if (!running) el('notice').textContent = stats.mode==='native'
+      ? '当前环境不支持 HTML-in-Canvas，已保留原生散点图。模板预览仍可查看。'
+      : stats.failed ? stats.failed+' 个标签绘制失败' : stats.compact ? '当前使用简化标签' : '';
+  }
+
+  async function render() {
+    const job = ++revision;
+    view?.dispose();
+    view = undefined;
+    for (const [key,button] of buttons) button.setAttribute('aria-pressed',String(key===name));
+    let seed = 1234;
+    const random = () => (seed = Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
+    const data = Array.from({length:Number(count.value)},()=>[random()*100,random()*100]);
+    chart.setOption({
+      animation:false, grid:{left:42,top:36,right:28,bottom:78},
+      xAxis:{type:'value',min:0,max:100},yAxis:{type:'value',min:0,max:100},
+      dataZoom:[{type:'slider',xAxisIndex:0,height:22,bottom:12,showDataShadow:false}],
+      series:[{type:'scatter',large:large.checked,largeThreshold:2000,progressive:0,symbolSize:5,itemStyle:{color:'#7165ee',opacity:.45},data}]
+    },true);
+    // Pick a grid cell wide enough for the current template.
+    const rule = {
+      width: name==='trend' || name==='badge' ? 78 : 144,
+      height: name==='table' ? 58 : name==='avatar' ? 28 : name==='trend' || name==='badge' ? 24 : 32,
+      maxLabels:60,
+      render:templates[name], compact:lod.checked ? (p:Point) => badge(Math.round(p.y)) : undefined
+    };
+    view = createViewportLabels(chart,rule,data,display);
+    const stats = await view.whenReady().catch(error=>{ if (job===revision) throw error; });
+    if (job===revision && stats) display(stats);
+    return stats;
+  }
+
+  // 性能测试配置
+  async function run() {
+    if (running) return;
+    running = true;
+    const controls = document.querySelectorAll<HTMLInputElement|HTMLButtonElement|HTMLSelectElement>('main button:not(#toggleSource):not(#sourcePanel button), select, input');
+    controls.forEach(item=>item.disabled=true);
+    el('chart').style.pointerEvents = 'none';
+    rows.replaceChildren();
+    try {
+      el('config').textContent = name + (lod.checked ? ' · 密集时简化' : ' · 完整模板')
+        + (large.checked ? ' · large 阈值 2000' : ' · 普通散点');
+      for (const size of Array.from(count.options,o=>o.value)) {
+        count.value = size;
+        el('notice').textContent = '正在测试 '+size+' 个数据点…';
+        const cold = await render();
+        if (!cold || cold.mode!=='html' || cold.failed) throw Error('首屏绘制失败');
+        const hot = await view!.refresh();
+        if (hot.failed || !hot.selected) throw Error('没有可测量的标签');
+        let peak = hot.nodes;
+        await frame();
+        const start = performance.now();
+        const steps = 24;
+        for (let i=1;i<=steps;i++) {
+          const offset = 35*i/steps;
+          chart.dispatchAction({type:'dataZoom', start:offset, end:offset+58});
+          const result = await view!.whenReady();
+          if (result.failed || result.mode!=='html') throw Error('缩放绘制失败');
+          peak = Math.max(peak,result.nodes);
+          await frame();
+        }
+        const fps = steps*1000/(performance.now()-start);
+        display(view!.getStats());
+        const row = rows.insertRow();
+        for (const text of [size,String(cold.selected),ms(cold.elapsedMs),ms(hot.elapsedMs),
+          (100*hot.reused/hot.selected).toFixed(1)+'%',fps.toFixed(1)+' fps',String(peak)]) {
+          row.insertCell().textContent = text;
+        }
+      }
+      el('notice').textContent = '五档测试已完成';
+    } catch (error) { el('notice').textContent = String(error); }
+    finally {
+      running = false;
+      controls.forEach(item=>item.disabled=false);
+      el('chart').style.pointerEvents = '';
+    }
+  }
+  window.addEventListener('resize',()=>{ chart.resize(); void view?.refresh(); });
+  count.onchange = large.onchange = lod.onchange = () => { void render(); };
+  el('repeat').onclick = async () => {
+    const job = revision;
+    const current = view;
+    if (!current) return;
+    // A repeat requested during a template change should measure the warm cache.
+    await current.whenReady().catch(()=>null);
+    if (job!==revision || running) return;
+    const stats = await current.refresh().catch(()=>null);
+    if (job===revision && stats) display(stats);
+  };
+  el('run').onclick = run;
+  if (!viewportSupported) {
+    (el('run') as HTMLButtonElement).disabled = true;
+    (el('repeat') as HTMLButtonElement).disabled = true;
+  }
+  void render();
+})();

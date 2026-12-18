@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "preserve",
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [],
+    "noEmit": false,
+    "skipLibCheck": true,
+    "strict": false,
+    "useDefineForClassFields": false,
+    "rootDir": "../../..",
+    "paths": {
+      "zrender/src/*": [
+        "../../../zrender/src/*"
+      ]
+    },
+    "noCheck": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./.types"
+  },
+  "files": [
+    "../../src/echarts.all.ts",
+    "../../src/export/option.ts",
+    "../../src/global.d.ts",
+    "../../../zrender/src/all.ts"
+  ]
+}

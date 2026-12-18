@@ -1,0 +1,20 @@
+{
+  "name": "native-html-text-gallery",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.forks.json && tsc -p tsconfig.json",
+    "test": "node check.cjs"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "svelte": "5.61.1",
+    "typescript": "6.0.3",
+    "vue": "3.5.47"
+  }
+}
