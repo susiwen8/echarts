@@ -63,7 +63,7 @@
       return;
     }
     const current = document.querySelector('#examples [aria-current]');
-    chartButton.textContent = current ? current.textContent.trim() + '配置' : '性能测试配置';
+    chartButton.textContent = current ? current.textContent.trim() + ' options' : 'Benchmark options';
     locate('// ' + chartButton.textContent);
   }
 
@@ -85,7 +85,7 @@
     for (const button of files) {
       button.setAttribute('aria-pressed', String(button.dataset.file === file));
     }
-    copyText.textContent = '复制源码';
+    copyText.textContent = 'Copy code';
     if (shortcuts) shortcuts.hidden = !/^(demo|scenes|avoidance|benchmark)\.(ts|js)$/.test(file);
     const fragment = document.createDocumentFragment();
     const lines = exampleSources[file].split('\n');
@@ -104,7 +104,7 @@
   toggle.onclick = () => {
     panel.hidden = !panel.hidden;
     toggle.setAttribute('aria-expanded', String(!panel.hidden));
-    toggle.querySelector('span').textContent = panel.hidden ? '查看示例源码' : '收起示例源码';
+    toggle.querySelector('span').textContent = panel.hidden ? 'View source' : 'Hide source';
     if (panel.hidden) return;
     showFile(file);
     panel.scrollIntoView({ block: 'nearest' });
@@ -134,7 +134,7 @@
     clearTimeout(resetCopy);
     try {
       await navigator.clipboard.writeText(exampleSources[name]);
-      if (file === name) copyText.textContent = '已复制';
+      if (file === name) copyText.textContent = 'Copied';
     } catch {
       if (file !== name) return;
       const range = document.createRange();
@@ -142,8 +142,8 @@
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      copyText.textContent = '请手动复制';
+      copyText.textContent = 'Copy manually';
     }
-    resetCopy = setTimeout(() => { copyText.textContent = '复制源码'; }, 2200);
+    resetCopy = setTimeout(() => { copyText.textContent = 'Copy code'; }, 2200);
   };
 })();

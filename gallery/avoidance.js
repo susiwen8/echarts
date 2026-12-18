@@ -1,5 +1,5 @@
 "use strict";
-// 固定种子让每次对比都使用同一批站点，改变数量时保留已有站点。
+// Use a fixed seed so that changing the count keeps the existing stations.
 const avoidance = (() => {
     const directions = {
         all: ['current', 'bottom', 'right', 'left', 'top'], vertical: ['current', 'bottom', 'top'],
@@ -35,7 +35,7 @@ const avoidance = (() => {
     }
     const full = () => [{ start: 0, end: 100 }, { start: 0, end: 100 }];
     let ranges = full();
-    // 自动避让配置
+    // Collision avoidance options
     function option(html) {
         const priority = field('stationPriority').value;
         const count = Number(field('stationCount').value);
@@ -45,8 +45,8 @@ const avoidance = (() => {
             animation: false, backgroundColor: '#f7f9fe',
             grid: { left: 16, right: 16, top: 20, bottom: 20 }, xAxis: axis, yAxis: { ...axis },
             dataZoom: [{ ...zoom, xAxisIndex: 0, ...ranges[0] }, { ...zoom, yAxisIndex: 0, ...ranges[1] }],
-            tooltip: { trigger: 'item', renderMode: 'richText', confine: true, formatter: '{b} 站 · 每小时 {@[2]} 人' },
-            // 原生接入
+            tooltip: { trigger: 'item', renderMode: 'richText', confine: true, formatter: 'Station {b} · {@[2]} passengers/hour' },
+            // Native setup
             series: [{ type: 'scatter', data: stations.slice(0, count), emphasis: { scale: false },
                     label: { show: true, position: 'top', distance: 4, formatter: '{b}  {@[2]}', color: '#24365b',
                         renderMode: html ? 'html' : 'richText', htmlFormatter: stationTile,
@@ -68,7 +68,7 @@ const avoidance = (() => {
         guides = undefined;
         latest = undefined;
     }
-    // 只读取布局引擎的 CSS 像素坐标。辅助图形与标签同在画布内，不接收鼠标事件。
+    // Use CSS pixels from the layout engine. Guides share the label canvas and ignore pointer events.
     function display(chart, result) {
         clear(chart);
         latest = result;
@@ -80,8 +80,8 @@ const avoidance = (() => {
         $('stationMoved').textContent = active ? String(layout?.moved ?? 0) : '—';
         $('stationHidden').textContent = active ? String(layout?.hidden ?? 0) : '—';
         $('stationTime').textContent = trace && checked('avoidEnabled') ? trace.elapsedMs.toFixed(2) + ' ms' : '—';
-        $('guideKey').textContent = [boxes ? '紫框为已显示，红色虚框为已隐藏的原位' : '',
-            paths ? '橙色圆点为原位，箭头指向新位置' : ''].filter(Boolean).join(' · ');
+        $('guideKey').textContent = [boxes ? 'Purple boxes show visible labels. Dashed red boxes mark the original bounds of hidden labels.' : '',
+            paths ? 'Orange dots mark starting positions. Arrows point to the new positions.' : ''].filter(Boolean).join(' · ');
         if (!trace || (!boxes && !paths))
             return;
         const g = charts.graphic;

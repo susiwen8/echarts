@@ -1,11 +1,11 @@
 "use strict";
-// 三个示例共用 HTML-in-Canvas，所有卡片都进入图表画布。
+// All cards are painted into the chart canvas using HTML-in-Canvas.
 const scenes = (() => {
     const info = {
-        avoidance: ['自动避让', '站点客流与标签避让', '每小时客流量', '滚轮缩放、拖动平移。关闭避让可对比原始位置，开启轨迹可查看移动方向。耗时仅统计布局计算。'],
-        people: ['人物关系网络', '三国人物关系网络', '魏、蜀、吴 · 9 位人物', '连线徽章自动避让人物名片。点击人物高亮直接关系，再点一次还原。人物关系取自三国故事，按不同历史时期的联系简化展示。'],
-        stocks: ['股票行情 Treemap', '美股板块行情', '面积代表市值 · 红涨绿跌', '区块按模拟市值分配面积，板块涨跌幅按市值加权。悬停或轻触个股查看报价，更新数据可切换行情。'],
-        kpi: ['综合 KPI 看板', '综合 KPI 数据看板', '电商经营 · 近 7 天', '四项指标与上一周比较。移动到趋势线上查看逐日销售额，更新数据可切换至相邻一周。']
+        avoidance: ['Collision avoidance', 'Station traffic and label collisions', 'Passengers per hour', 'Scroll to zoom and drag to pan. Disable collision avoidance to compare original positions, or enable paths to see where labels move. Timing covers layout only.'],
+        people: ['Character network', 'Three Kingdoms', 'Wei, Shu and Wu · 9 characters', 'Edge badges avoid character cards. Select a character to highlight direct ties and select again to reset. Links simplify events from different periods of the Three Kingdoms.'],
+        stocks: ['Stock treemap', 'US market sectors', 'Area by market cap · Red up, green down', 'Market cap determines tile area and weights sector returns. Hover over or tap a stock for its quote. Update the data to switch between simulated sessions.'],
+        kpi: ['KPI dashboard', 'Store performance', 'E-commerce · Last 7 days', 'Compare four metrics with the previous week. Hover over the lines for daily sales and update the data to switch weeks.']
     };
     const backgrounds = { avoidance: '#f7f9fe', people: '#faf8f1', stocks: '#101b2b', kpi: '#f3f6fc' };
     const font = 'system-ui, "PingFang SC", sans-serif';
@@ -39,26 +39,26 @@ const scenes = (() => {
         svg.append(svgNode('path', { d: path + ' L' + (width - 3) + ' ' + height + ' H2Z', fill: color, opacity: .14 }), svgNode('path', { d: path, fill: 'none', stroke: color, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }), svgNode('circle', { cx: width - 3, cy: height - 3 - (values[values.length - 1] - low) / range * (height - 6), r: 2.5, fill: color }));
         return svg;
     }
-    // 原生接入
+    // Native setup
     function nativeCard(frame, render) {
         return { show: true, htmlFormatter: render,
             renderMode: frame.html ? 'html' : 'richText' };
     }
     const kingdoms = [
-        { name: '魏', ink: '#315b9f', paper: '#e0ebfe' },
-        { name: '蜀', ink: '#ad4131', paper: '#fae4d5' },
-        { name: '吴', ink: '#097465', paper: '#d5eee5' }
+        { name: 'Wei', ink: '#315b9f', paper: '#e0ebfe' },
+        { name: 'Shu', ink: '#ad4131', paper: '#fae4d5' },
+        { name: 'Wu', ink: '#097465', paper: '#d5eee5' }
     ];
-    // 名字、身份、阵营、横纵坐标、冠帽、胡须
+    // Name, role, kingdom, x, y, headdress and beard
     const cast = [
-        ['郭嘉', '谋士', 0, 0, 0, 0, 1], ['曹操', '魏王', 0, .5, 0, 1, 2], ['夏侯惇', '大将', 0, 1, 0, 2, 1],
-        ['刘备', '蜀汉昭烈帝', 1, .18, .48, 1, 1], ['孙权', '吴大帝', 2, .82, .48, 1, 2],
-        ['关羽', '前将军', 1, 0, 1, 3, 2], ['诸葛亮', '丞相', 1, .335, 1, 0, 1],
-        ['周瑜', '大都督', 2, .665, 1, 2, 0], ['鲁肃', '谋士', 2, 1, 1, 0, 2]
+        ['Guo Jia', 'Advisor', 0, 0, 0, 0, 1], ['Cao Cao', 'King of Wei', 0, .5, 0, 1, 2], ['Xiahou Dun', 'General', 0, 1, 0, 2, 1],
+        ['Liu Bei', 'Emperor', 1, .18, .48, 1, 1], ['Sun Quan', 'Emperor', 2, .82, .48, 1, 2],
+        ['Guan Yu', 'General', 1, 0, 1, 3, 2], ['Zhuge Liang', 'Chancellor', 1, .335, 1, 0, 1],
+        ['Zhou Yu', 'Commander', 2, .665, 1, 2, 0], ['Lu Su', 'Advisor', 2, 1, 1, 0, 2]
     ];
-    const ties = [[0, 1, '献策'], [1, 2, '宗亲'], [1, 3, '争雄'], [1, 4, '赤壁交战'],
-        [3, 4, '孙刘联盟'], [3, 5, '结义'], [3, 6, '三顾茅庐'], [4, 7, '统兵'], [4, 8, '辅佐'], [6, 7, '共破曹军']];
-    // 使用 SVG 基本图形绘制人物小像，不加载外部图片。
+    const ties = [[0, 1, 'Advice'], [1, 2, 'Kin'], [1, 3, 'Rivals'], [1, 4, 'Red Cliffs'],
+        [3, 4, 'Alliance'], [3, 5, 'Oath'], [3, 6, 'Three visits'], [4, 7, 'Command'], [4, 8, 'Counsel'], [6, 7, 'Allies']];
+    // Draw portraits with SVG primitives and no external images.
     function portrait(index) {
         const [, , team, , , hat, beard] = cast[index];
         const { ink, paper } = kingdoms[team];
@@ -122,7 +122,7 @@ const scenes = (() => {
         badge.style.setProperty('--relation', lineStyle.color);
         return badge;
     }
-    // 人物关系网络配置
+    // Character network options
     function people(frame) {
         const { width, height, small, focus } = frame;
         const side = small ? Math.round(width * .12) : Math.min(90, width * .115);
@@ -144,9 +144,9 @@ const scenes = (() => {
         });
         const rich = frame.html;
         return { backgroundColor: backgrounds.people, graphic: [
-                ...(showAlliance ? [text(width / 2, height - 16, '诸葛亮与周瑜 · 共破曹军', 11, '#956830', 600, 'center')] : []),
-                ...kingdoms.map((k, i) => text((small ? 12 : 23) + i * (small ? 52 : 72), 23, '●  ' + k.name + '国', 12, k.ink, 650)),
-                text(width - (small ? 12 : 24), 23, focus < 0 ? '9 人  ·  10 组关系' : cast[focus][0] + '  ·  ' + (active.size - 1) + ' 位关联人物', 12, '#79664d', 600, 'right')
+                ...(showAlliance ? [text(width / 2, height - 16, 'Zhuge Liang and Zhou Yu · Allies at Red Cliffs', 11, '#956830', 600, 'center')] : []),
+                ...kingdoms.map((k, i) => text((small ? 12 : 23) + i * (small ? 52 : 72), 23, '●  ' + k.name + '', 12, k.ink, 650)),
+                text(width - (small ? 12 : 24), 23, focus < 0 ? '9 people · 10 ties' : cast[focus][0] + '  ·  ' + (active.size - 1) + ' ties', 12, '#79664d', 600, 'right')
             ], series: [{
                     type: 'graph', layout: 'none', left: side, right: side, top, bottom, symbol: 'roundRect',
                     symbolSize: small ? [63, 94] : [148, 72], cursor: 'pointer',
@@ -167,21 +167,21 @@ const scenes = (() => {
                 }] };
     }
     const sectors = [
-        ['半导体', [
-                ['NVDA', '英伟达', 3200, 142.1, 4.32, -2.41], ['TSM', '台积电', 1640, 219.6, 2.18, .56],
-                ['AVGO', '博通', 1320, 211, -1.92, 1.88], ['AMD', '超威半导体', 850, 139.2, 1.24, -3.07]
+        ['Chips', [
+                ['NVDA', 'NVIDIA', 3200, 142.1, 4.32, -2.41], ['TSM', 'TSMC', 1640, 219.6, 2.18, .56],
+                ['AVGO', 'Broadcom', 1320, 211, -1.92, 1.88], ['AMD', 'AMD', 850, 139.2, 1.24, -3.07]
             ]],
-        ['软件服务', [
-                ['MSFT', '微软', 2810, 445.7, -1.62, 3.12], ['ORCL', '甲骨文', 1260, 183.2, .65, -.29],
-                ['CRM', '赛富时', 920, 288, -3.19, 2.62], ['NOW', 'ServiceNow', 740, 109.8, -.45, 1.08]
+        ['Software', [
+                ['MSFT', 'Microsoft', 2810, 445.7, -1.62, 3.12], ['ORCL', 'Oracle', 1260, 183.2, .65, -.29],
+                ['CRM', 'Salesforce', 920, 288, -3.19, 2.62], ['NOW', 'ServiceNow', 740, 109.8, -.45, 1.08]
             ]],
-        ['可选消费', [
-                ['AMZN', '亚马逊', 2300, 216.2, 2.69, 1.62], ['TSLA', '特斯拉', 1490, 254.8, -3.68, 4.29],
-                ['HD', '家得宝', 960, 386.6, -.78, -1.46], ['MCD', '麦当劳', 740, 306.1, 1.52, -.47]
+        ['Consumer', [
+                ['AMZN', 'Amazon', 2300, 216.2, 2.69, 1.62], ['TSLA', 'Tesla', 1490, 254.8, -3.68, 4.29],
+                ['HD', 'Home Depot', 960, 386.6, -.78, -1.46], ['MCD', 'McDonald’s', 740, 306.1, 1.52, -.47]
             ]],
-        ['金融支付', [
-                ['JPM', '摩根大通', 1390, 249.6, 1.11, -1.75], ['V', '维萨', 1230, 315.4, -2.42, .85],
-                ['MA', '万事达', 1100, 517.5, .36, -2.86], ['BAC', '美国银行', 870, 46.5, 3.53, -.71]
+        ['Finance', [
+                ['JPM', 'JPMorgan', 1390, 249.6, 1.11, -1.75], ['V', 'Visa', 1230, 315.4, -2.42, .85],
+                ['MA', 'Mastercard', 1100, 517.5, .36, -2.86], ['BAC', 'Bank of America', 870, 46.5, 3.53, -.71]
             ]]
     ];
     const scale = ['#05715f', '#126054', '#214942', '#394459', '#713947', '#a13647', '#ce3846'];
@@ -206,7 +206,7 @@ const scenes = (() => {
             box.append(sparkline(trend, '#fff', Math.min(w - 20, 135), 24));
         return box;
     }
-    // 股票行情 Treemap配置
+    // Stock treemap options
     function stocks(frame) {
         const { width, small, batch } = frame;
         const data = sectors.map(([name, rows]) => {
@@ -226,14 +226,14 @@ const scenes = (() => {
         const label = nativeCard(frame, stockTile);
         const step = small ? 11 : 21, x = width - 7 * step - (small ? 39 : 58);
         return { backgroundColor: backgrounds.stocks, graphic: [
-                text(small ? 10 : 18, 22, '上涨 ' + up + '   下跌 ' + (all.length - up), small ? 11 : 13, '#eff5ff', 600),
+                text(small ? 10 : 18, 22, 'Up ' + up + '   Down ' + (all.length - up), small ? 11 : 13, '#eff5ff', 600),
                 text(x - 6, 22, '−3%', 11, '#8ae3c9', 600, 'right'), text(x + 7 * step + 4, 22, '+3%', 11, '#ff99a2', 600),
                 ...scale.map((fill, i) => ({ type: 'rect', silent: true, shape: { x: x + i * step, y: 17, width: step - 1, height: 10, r: 2 }, style: { fill } }))
             ], tooltip: { renderMode: 'richText', confine: true, formatter: (p) => {
                     const d = (Array.isArray(p) ? p[0] : p).data;
                     if (!d || d.pct == null)
                         return '';
-                    return d.company ? d.name + '  ' + d.company + '\n' + d.price + '   ' + signed(d.pct) + '\n模拟市值  ' + d.value + ' 十亿美元'
+                    return d.company ? d.name + '  ' + d.company + '\n' + d.price + '   ' + signed(d.pct) + '\nMarket cap  ' + d.value + ' billion USD'
                         : d.name + '  ' + signed(d.pct);
                 } }, series: [{
                     type: 'treemap', data, top: 40, bottom: small ? 6 : 12, left: small ? 5 : 12, right: small ? 5 : 12,
@@ -254,10 +254,10 @@ const scenes = (() => {
         card.append(head, el('strong', d.display), sparkline(d.values, d.color, d.size - 28, 31));
         return card;
     }
-    // 综合 KPI 看板配置
+    // KPI dashboard options
     function kpi(frame) {
         const { width, height, small, batch } = frame;
-        // 每日销售额（万元）、订单数、访客量（千人）。
+        // Daily sales (CNY × 10,000), orders and visitors (thousands).
         const weeks = [
             { sales: [12, 16, 14, 18, 17, 21, 18], orders: [460, 580, 560, 650, 590, 720, 640], visits: [14, 16, 15, 18, 17, 19, 17] },
             { sales: [16, 19, 16, 22, 19, 26, 24], orders: [590, 710, 660, 820, 740, 960, 840], visits: [16, 19, 18, 22, 20, 25, 23] },
@@ -277,10 +277,10 @@ const scenes = (() => {
             notation: 'compact', maximumFractionDigits: 2
         });
         const cards = [
-            metric('销售额', '¥' + compactNumber.format(sales * 10000), now.sales, sales / sum(prev.sales), 0),
-            metric('订单数', total.toLocaleString('en-US'), now.orders, total / sum(prev.orders), 1),
-            metric('访客量', compactNumber.format(visits * 1000), now.visits, visits / sum(prev.visits), 2),
-            metric('转化率', (total / visits / 10).toFixed(2) + '%', now.orders.map((v, i) => v / now.visits[i]), (total / visits) / (sum(prev.orders) / sum(prev.visits)), 3)
+            metric('Sales', '¥' + compactNumber.format(sales * 10000), now.sales, sales / sum(prev.sales), 0),
+            metric('Orders', total.toLocaleString('en-US'), now.orders, total / sum(prev.orders), 1),
+            metric('Visitors', compactNumber.format(visits * 1000), now.visits, visits / sum(prev.visits), 2),
+            metric('Conversion', (total / visits / 10).toFixed(2) + '%', now.orders.map((v, i) => v / now.visits[i]), (total / visits) / (sum(prev.orders) / sum(prev.visits)), 3)
         ];
         const y = gap + (gap + cardH) * 4 / columns, full = width - gap * 2;
         const plotW = small ? full : Math.floor(full * .62), plotH = small ? 251 : height - y - gap;
@@ -292,7 +292,7 @@ const scenes = (() => {
         const shares = batch ? [38, 29, 21, 12] : [43, 25, 18, 14];
         const counts = shares.map(pct => Math.round(total * pct / 100));
         counts[3] += total - sum(counts);
-        const channels = ['自然搜索', '付费广告', '社交推荐', '直接访问'].map((name, i) => ({
+        const channels = ['Search', 'Ads', 'Social', 'Direct'].map((name, i) => ({
             name, value: counts[i], itemStyle: { color: colors[i], borderRadius: 4 }
         }));
         const ink = '#202c4a', muted = '#63718d';
@@ -301,10 +301,10 @@ const scenes = (() => {
                 text(x + 15, y + 24, title, 14, ink, 650)];
         }
         return { backgroundColor: backgrounds.kpi, graphic: [
-                ...panel(gap, y, plotW, plotH, '销售趋势 · 万元'),
-                text(gap + plotW - 118, y + 24, '●  本周', 12, colors[0], 600), text(gap + plotW - 61, y + 24, '●  上周', 12, muted),
-                ...panel(pieX, pieY, pieW, pieH, '订单渠道占比'),
-                text(cx, cy - 7, cards[1].display, 18, ink, 700, 'center'), text(cx, cy + 12, '总订单', 11, muted, 500, 'center'),
+                ...panel(gap, y, plotW, plotH, 'Sales · ¥10k'),
+                text(gap + plotW - 118, y + 24, '●  Now', 12, colors[0], 600), text(gap + plotW - 61, y + 24, '●  Prev', 12, muted),
+                ...panel(pieX, pieY, pieW, pieH, 'Orders by channel'),
+                text(cx, cy - 7, cards[1].display, 18, ink, 700, 'center'), text(cx, cy + 12, 'Orders', 11, muted, 500, 'center'),
                 ...channels.flatMap(({ name }, i) => {
                     const left = pieX + (compact ? pieW * .53 : 20);
                     const row = compact ? cy + (i - 1.5) * 31 : pieY + 199 + i * (pieH - 210) / 4;
@@ -314,7 +314,7 @@ const scenes = (() => {
             ],
             grid: [{ left: 0, top: 0, width, height }, { left: gap + 40, top: y + 60, width: plotW - 61, height: plotH - 98 }],
             xAxis: [{ type: 'value', show: false, min: 0, max: width }, { type: 'category', gridIndex: 1, boundaryGap: false,
-                    data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'], axisLabel: { color: muted, fontSize: 11, interval: 0 },
+                    data: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], axisLabel: { color: muted, fontSize: 11, interval: 0 },
                     axisLine: { show: false }, axisTick: { show: false } }],
             yAxis: [{ type: 'value', inverse: true, show: false, min: 0, max: height }, { type: 'value', gridIndex: 1,
                     axisLabel: { color: muted, fontSize: 11 }, splitLine: { lineStyle: { color: '#edf0f7' } } }],
@@ -325,15 +325,15 @@ const scenes = (() => {
                         ...(!frame.html && { width: size - 8, height: cardH, backgroundColor: '#fff', borderRadius: 12 }),
                         formatter: p => { const d = cards[p.dataIndex]; return [d.name, d.display, signed(d.delta)].join('\n'); } }
                 }, {
-                    type: 'line', name: '上周', data: prev.sales, xAxisIndex: 1, yAxisIndex: 1, smooth: .3, showSymbol: false,
+                    type: 'line', name: 'Prev', data: prev.sales, xAxisIndex: 1, yAxisIndex: 1, smooth: .3, showSymbol: false,
                     lineStyle: { type: 'dashed' }, color: '#a8b4ce'
                 }, {
-                    type: 'line', name: '本周', data: now.sales, xAxisIndex: 1, yAxisIndex: 1, smooth: .3, symbol: 'circle',
+                    type: 'line', name: 'Now', data: now.sales, xAxisIndex: 1, yAxisIndex: 1, smooth: .3, symbol: 'circle',
                     symbolSize: 7, lineStyle: { width: 3 }, color: colors[0], areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
                             colorStops: [{ offset: 0, color: '#c8c6ff' }, { offset: 1, color: '#f9faff' }] } }
                 }, {
                     type: 'pie', center: [cx, cy], radius: [radius * .72, radius], data: channels, padAngle: 2, label: { show: false },
-                    tooltip: { trigger: 'item', formatter: '{b}  {c} 单' }, emphasis: { scaleSize: 3 }
+                    tooltip: { trigger: 'item', formatter: '{b}  {c} orders' }, emphasis: { scaleSize: 3 }
                 }] };
     }
     const narrow = (width) => width < 690;

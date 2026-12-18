@@ -6,12 +6,12 @@
         badge: (p) => badge('ID ' + (p.dataIndex + 1)),
         trend: (p) => trend(Math.round(p.y - 50)),
         progress: (p) => progress(Math.round(p.y)),
-        ranking: (p) => ranking(p.dataIndex + 1, '渠道'),
+        ranking: (p) => ranking(p.dataIndex + 1, 'Channel'),
         sparkline: (p) => sparkline([12, 25, 20, 42, 38, Math.round(p.y)]),
-        avatar: (p) => avatar('用户 ' + (p.dataIndex + 1)),
+        avatar: (p) => avatar('User ' + (p.dataIndex + 1)),
         table: (p) => table([['X', p.x.toFixed(1)], ['Y', p.y.toFixed(1)]]),
-        kpi: (p) => kpi('得分', Math.round(p.y), { delta: Math.round(p.y - 50) }),
-        markdown: (p) => markdown('**分组** *' + (p.dataIndex % 10 + 1) + '*'),
+        kpi: (p) => kpi('Score', Math.round(p.y), { delta: Math.round(p.y - 50) }),
+        markdown: (p) => markdown('**Group** *' + (p.dataIndex % 10 + 1) + '*'),
         math: (p) => math('x_{' + (p.dataIndex + 1) + '} = ' + p.x.toFixed(1))
     };
     let name = 'trend';
@@ -38,9 +38,9 @@
         const readings = el('readings');
         readings.replaceChildren();
         for (const [caption, value] of [
-            ['视口内点数', stats.visible], ['显示标签', stats.rendered + stats.reused],
-            ['新绘制', stats.rendered], ['复用', stats.reused],
-            ['标签耗时', ms(stats.elapsedMs)], ['节点数', stats.nodes]
+            ['Visible points', stats.visible], ['Labels shown', stats.rendered + stats.reused],
+            ['Drawn', stats.rendered], ['Reused', stats.reused],
+            ['Label time', ms(stats.elapsedMs)], ['Nodes', stats.nodes]
         ]) {
             const label = document.createElement('span');
             const number = document.createElement('b');
@@ -50,8 +50,8 @@
         }
         if (!running)
             el('notice').textContent = stats.mode === 'native'
-                ? '当前环境不支持 HTML-in-Canvas，已保留原生散点图。模板预览仍可查看。'
-                : stats.failed ? stats.failed + ' 个标签绘制失败' : stats.compact ? '当前使用简化标签' : '';
+                ? 'HTML-in-Canvas is unavailable. You can still view the scatter plot and template previews.'
+                : stats.failed ? stats.failed + ' labels failed to render' : stats.compact ? 'Showing simplified labels' : '';
     }
     async function render() {
         const job = ++revision;
@@ -82,7 +82,7 @@
             display(stats);
         return stats;
     }
-    // 性能测试配置
+    // Benchmark options
     async function run() {
         if (running)
             return;
@@ -92,17 +92,17 @@
         el('chart').style.pointerEvents = 'none';
         rows.replaceChildren();
         try {
-            el('config').textContent = name + (lod.checked ? ' · 密集时简化' : ' · 完整模板')
-                + (large.checked ? ' · large 阈值 2000' : ' · 普通散点');
+            el('config').textContent = name + (lod.checked ? ' · Simplify dense labels' : ' · Full templates')
+                + (large.checked ? ' · Large threshold 2,000' : ' · Standard scatter');
             for (const size of Array.from(count.options, o => o.value)) {
                 count.value = size;
-                el('notice').textContent = '正在测试 ' + size + ' 个数据点…';
+                el('notice').textContent = 'Testing ' + size + ' points…';
                 const cold = await render();
                 if (!cold || cold.mode !== 'html' || cold.failed)
-                    throw Error('首屏绘制失败');
+                    throw Error('Initial render failed');
                 const hot = await view.refresh();
                 if (hot.failed || !hot.selected)
-                    throw Error('没有可测量的标签');
+                    throw Error('No labels to measure');
                 let peak = hot.nodes;
                 await frame();
                 const start = performance.now();
@@ -112,7 +112,7 @@
                     chart.dispatchAction({ type: 'dataZoom', start: offset, end: offset + 58 });
                     const result = await view.whenReady();
                     if (result.failed || result.mode !== 'html')
-                        throw Error('缩放绘制失败');
+                        throw Error('Zoom render failed');
                     peak = Math.max(peak, result.nodes);
                     await frame();
                 }
@@ -124,7 +124,7 @@
                     row.insertCell().textContent = text;
                 }
             }
-            el('notice').textContent = '五档测试已完成';
+            el('notice').textContent = 'All five sizes complete';
         }
         catch (error) {
             el('notice').textContent = String(error);

@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>模板与性能 · ECharts · HTMLText</title>
-  <meta name="description" content="测试不同规模下的散点图标签，比较冷启动和重复渲染。">
+  <title>Templates & benchmarks · ECharts · HTMLText</title>
+  <meta name="description" content="Compare cold and warm label rendering across scatter plot sizes.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="demo.css">
-  <script defer src="language.js"></script>
+  <script defer data-alternate="zh/" src="language.js"></script>
   <script defer src="../echarts.js"></script>
   <script defer src="templates.js"></script>
   <script defer src="viewport.js"></script>
@@ -18,56 +18,56 @@
 <body class="bench">
 <header><div class="wrap row">
   <a class="brand" href="index.html"><img src="icon.svg" width="34" height="34" alt="">ECharts · HTMLText</a>
-  <nav><a href="index.html">返回图表示例</a></nav>
+  <nav><a href="index.html">Back to examples</a></nav>
 </div></header>
 <main class="wrap">
   <div class="intro row">
-    <div><h1>模板与性能</h1><p>选择标签模板，拖动滑块缩放，观察可见点数和节点复用。</p></div>
-    <button class="primary" id="run">测试全部规模</button>
+    <div><h1>Templates & benchmarks</h1><p>Choose a template and zoom with the slider to see how many points are visible and how many labels are reused.</p></div>
+    <button class="primary" id="run">Run all sizes</button>
   </div>
-  <div id="gallery" role="group" aria-label="标签模板"></div>
+  <div id="gallery" role="group" aria-label="Label templates"></div>
   <section>
     <div class="toolbar row">
-      <div class="actions"><label>数据点 <select id="count" aria-label="数据点">
+      <div class="actions"><label>Points <select id="count" aria-label="Points">
         <option>100</option><option>500</option><option selected>1000</option><option>5000</option><option>10000</option>
-      </select></label><label><input id="lod" type="checkbox">密集时简化</label><label><input id="large" type="checkbox" checked>大规模散点</label></div>
-      <button id="repeat">重复渲染</button>
+      </select></label><label><input id="lod" type="checkbox">Simplify dense labels</label><label><input id="large" type="checkbox" checked>Large mode</label></div>
+      <button id="repeat">Render again</button>
     </div>
-    <div id="chart" role="img" aria-label="模拟数据散点图"></div>
+    <div id="chart" role="img" aria-label="Scatter plot with sample data"></div>
     <div id="readings" class="metrics"></div>
   </section>
   <p id="notice" role="status"></p>
-  <div class="notes row"><h2>本机测试结果 <small id="config"></small></h2>
-    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><span>查看示例源码</span></button>
+  <div class="notes row"><h2>Results on this device <small id="config"></small></h2>
+    <button id="toggleSource" aria-controls="sourcePanel" aria-expanded="false"><span>View source</span></button>
   </div>
-  <section id="sourcePanel" aria-label="示例源码" hidden>
+  <section id="sourcePanel" aria-label="Example source" hidden>
     <div class="row source-head">
-      <div role="group" aria-label="源码文件">
+      <div role="group" aria-label="Source files">
         <button data-file="benchmark.ts" aria-pressed="true">benchmark.ts</button>
         <button data-file="benchmark.js" aria-pressed="false">benchmark.js</button>
         <button data-file="templates.ts" aria-pressed="false">templates.ts</button>
         <button data-file="viewport.ts" aria-pressed="false">viewport.ts</button>
         <button data-file="demo.css" aria-pressed="false">demo.css</button>
       </div>
-      <button id="copySource" aria-label="复制当前文件的完整源码">
+      <button id="copySource" aria-label="Copy the entire source file">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></svg>
-        <span role="status">复制源码</span>
+        <span role="status">Copy code</span>
       </button>
     </div>
-    <div id="shortcuts" role="group" aria-label="定位源码">
+    <div id="shortcuts" role="group" aria-label="Jump to code">
       <button id="chartSource"></button>
-      <button id="tileSource">标签模板</button>
-      <button id="setupSource">原生接入</button>
+      <button id="tileSource">Label templates</button>
+      <button id="setupSource">Native setup</button>
     </div>
-    <pre tabindex="0" aria-label="源码内容"><code id="sourceCode"></code></pre>
+    <pre tabindex="0" aria-label="Source code"><code id="sourceCode"></code></pre>
   </section>
 
   <section class="results">
-    <table><thead><tr><th>数据点</th><th>首屏标签</th><th>冷启动</th><th>热缓存</th><th>命中率</th><th>缩放帧率</th><th>峰值节点数</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="7">点击「测试全部规模」开始本机测量</td></tr></tbody>
+    <table><thead><tr><th>Points</th><th>Initial labels</th><th>Cold</th><th>Warm</th><th>Hit rate</th><th>Zoom FPS</th><th>Peak nodes</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7">Select “Run all sizes” to benchmark this device</td></tr></tbody>
     </table>
   </section>
-  <p class="foot">开启大规模散点时，ECharts 的 largeThreshold 为 2000。各组使用相同随机种子，最多显示 60 个标签。冷启动与热缓存仅计标签层耗时。帧率按 24 次缩放、等待标签就绪并到达下一帧的总时间计算，包含图表更新。节点数只统计可见 HTMLText。请保持页面在前台。</p>
+  <p class="foot">Large mode starts at 2,000 points. All runs share a random seed and show up to 60 labels. Cold and warm timings cover labels only. FPS includes 24 chart zoom updates, waiting for HTMLText and the next frame. Node counts include only visible HTMLText. Keep the tab in the foreground.</p>
 </main>
 </body>
 </html>

@@ -7,13 +7,13 @@ const chart = charts.init($('chart'), null, { renderer: 'canvas', devicePixelRat
 const supported = 'content' in HTMLCanvasElement.prototype &&
     typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function';
 const examples = {
-    bar: ['柱状图', '各渠道新增用户', '单位为人', '悬停或点击柱子查看标签状态。更新首项时，只重绘该项的四种状态。'],
-    pie: ['环形图', '新增用户来源', '占比', '每个标签显示渠道和用户占比，连接线与避让由 ECharts 计算。'],
-    interactive: ['交互图', '渠道转化明细', '访问量 × 转化率', '点击散点查看渠道明细，拖动下方滑块观察横轴刻度和标签变化。'],
-    components: ['组合图', '渠道目标达成情况', '单位为人', '标题、图例、横轴和两种标注都由 HTML 绘制。点击图例可以隐藏或显示曲线。'],
-    scatter: ['散点图', '渠道转化表现', '访问量 × 转化率', '气泡大小表示新增人数。标签按新增人数排序，重叠时尝试移到气泡四周。']
+    bar: ['Bar', 'New users by channel', 'Users', 'Hover over or click a bar to see label states. Editing the first item redraws only its four states.'],
+    pie: ['Donut', 'Acquisition channels', 'Share', 'Labels show each channel and its share of new users. ECharts positions the labels and leader lines.'],
+    interactive: ['Interactive', 'Channel details', 'Visits × conversion rate', 'Select a point for details. Drag the slider to see the ticks and labels change.'],
+    components: ['Combined', 'Progress by channel', 'Users', 'HTML renders the title, legend, x-axis labels and both annotations. Select the legend to toggle the line.'],
+    scatter: ['Scatter', 'Channel performance', 'Visits × conversion rate', 'Larger bubbles represent more new users. Labels for larger audiences get priority. Overlapping labels try alternate positions around the bubble.']
 };
-const channels = ['自然搜索', '内容推荐', '好友邀请', '社交平台', '直接访问'];
+const channels = ['Search', 'Feed', 'Referrals', 'Social', 'Direct'];
 const colors = ['#5955ed', '#08a797', '#9360e8', '#ee9240', '#4286ec'];
 const visits = [16500, 9500, 13000, 6000, 20000];
 const batches = [
@@ -97,7 +97,7 @@ const barTile = ({ data, state }) => {
     el.classList.add(state);
     return el;
 };
-// 交互图配置
+// Interactive options
 function interactiveOption(items) {
     return {
         animation: false, backgroundColor: '#fff',
@@ -138,21 +138,21 @@ chart.on('click', 'series.scatter', params => {
     if (currentChart() !== 'interactive')
         return;
     const [visits, rate, users] = params.value;
-    $('detail').textContent = params.name + '　访问 ' + visits.toLocaleString('en-US') + ' 人，新增 '
-        + users + ' 人，转化率 ' + rate.toFixed(2) + '%';
+    $('detail').textContent = params.name + ' · Visits ' + visits.toLocaleString('en-US') + ', new users '
+        + users + ', conversion ' + rate.toFixed(2) + '%';
 });
-// 组合图配置
+// Combined options
 function componentOption(items) {
     const peak = items.reduce((a, b) => a.users > b.users ? a : b);
     const total = items.reduce((n, item) => n + item.users, 0);
     return {
         animation: false, backgroundColor: '#fff',
         title: {
-            text: total.toLocaleString('en-US') + ' 人', subtext: '渠道合计',
+            text: total.toLocaleString('en-US') + ' users', subtext: 'All channels',
             left: compact ? 10 : 26, top: 2, itemGap: 3,
             textStyle: { color: '#242b4b', fontSize: 22 }
         },
-        legend: { data: ['新增用户'], top: 14, right: compact ? 8 : 26, icon: 'circle', itemWidth: 10 },
+        legend: { data: ['New users'], top: 14, right: compact ? 8 : 26, icon: 'circle', itemWidth: 10 },
         grid: { left: compact ? 46 : 64, right: compact ? 15 : 44, top: 94, bottom: 60, outerBoundsMode: 'none' },
         xAxis: {
             type: 'category', data: channels, axisTick: { show: false },
@@ -165,7 +165,7 @@ function componentOption(items) {
         },
         tooltip: { trigger: 'axis' },
         series: [{
-                type: 'line', name: '新增用户', data: items.map(item => item.users),
+                type: 'line', name: 'New users', data: items.map(item => item.users),
                 symbol: 'circle', symbolSize: 9, smooth: .24, lineStyle: { width: 3 },
                 itemStyle: { color: '#5955ed' },
                 areaStyle: { color: new charts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -173,13 +173,13 @@ function componentOption(items) {
                     ]) },
                 markPoint: {
                     symbol: 'circle', symbolSize: 14, itemStyle: { color: '#5955ed' },
-                    label: { position: 'top', distance: 7, formatter: '最高 {c}' },
-                    data: [{ name: '最高', coord: [peak.name, peak.users], value: peak.users }]
+                    label: { position: 'top', distance: 7, formatter: 'Peak {c}' },
+                    data: [{ name: 'Peak', coord: [peak.name, peak.users], value: peak.users }]
                 },
                 markLine: {
                     symbol: 'none', lineStyle: { color: '#049477', type: 'dashed', width: 1.5 },
-                    label: { position: 'insideStartBottom', formatter: '目标 700', color: '#00775d' },
-                    data: [{ name: '目标', yAxis: 700 }]
+                    label: { position: 'insideStartBottom', formatter: 'Target 700', color: '#00775d' },
+                    data: [{ name: 'Target', yAxis: 700 }]
                 }
             }]
     };
@@ -209,7 +209,7 @@ function makeOption(type, items) {
         splitLine: { lineStyle: { color: '#e4e8f2', type: 'dashed' } }
     };
     if (type === 'bar') {
-        // 柱状图配置
+        // Bar options
         const categories = {
             type: 'category', data: channels, inverse: compact,
             axisTick: { show: false }, axisLine: { show: false },
@@ -253,7 +253,7 @@ function makeOption(type, items) {
             }];
     }
     else if (type === 'pie') {
-        // 环形图配置
+        // Donut options
         const radius = Math.max(42, Math.min(chart.getHeight() * .39, chart.getWidth() / 2 - 100));
         const total = items.reduce((sum, item) => sum + item.users, 0);
         option.series = [{
@@ -268,7 +268,7 @@ function makeOption(type, items) {
         };
     }
     else {
-        // 散点图配置
+        // Scatter options
         option.grid = { outerBoundsMode: 'none', left: 48, right: 32, top: compact ? 68 : 88, bottom: 46 };
         option.xAxis = { ...valueAxis, min: 5000, max: 21000, interval: compact ? 4000 : 2000,
             axisLabel: { ...valueAxis.axisLabel, formatter: (v) => v / 1000 + 'k' } };
@@ -283,7 +283,7 @@ function makeOption(type, items) {
     }
     return option;
 }
-// 声明式系列标签
+// Declarative series labels
 const seriesExamples = (() => {
     const colors = ['#6255d9', '#0da388', '#e88243', '#3287d5', '#ba68b0', '#537393'];
     function node(tag, text = '', cls = '') {
@@ -303,7 +303,7 @@ const seriesExamples = (() => {
         const initial = node('i', p.name[0]);
         initial.style.background = colors[p.dataIndex % colors.length];
         const name = node('span', p.name);
-        name.append(node('em', ['产品负责人', '交互设计', '客户端', '服务端', '数据分析', '质量保障'][p.dataIndex]));
+        name.append(node('em', ['Product', 'Design', 'Client', 'Server', 'Data', 'QA'][p.dataIndex]));
         card.append(initial, name);
         return card;
     }
@@ -313,7 +313,7 @@ const seriesExamples = (() => {
         const ring = node('i');
         ring.style.background = 'conic-gradient(#098b76 ' + Math.min(km * 10, 100) + '%, #d6e5e5 0)';
         ring.append(node('b', date.slice(-2)));
-        card.append(ring, km ? km + ' km' : '休息');
+        card.append(ring, km ? km + ' km' : 'Rest');
         return card;
     }
     function render(p) {
@@ -329,20 +329,20 @@ const seriesExamples = (() => {
             case 'effectScatter': return tag(p.name, v[1] + '%');
             case 'chord': return tag(p.name);
             case 'lines': return tag(p.name, v + ' min');
-            case 'sankey': return tag(p.name, Number(v).toLocaleString('zh-CN'));
+            case 'sankey': return tag(p.name, Number(v).toLocaleString('en-US'));
             default: return tag(p.name, v);
         }
     }
     function flowLabel(p) {
         const share = Number(p.value) / 20000 * 100;
-        return node('div', share.toLocaleString('zh-CN') + '%', 'flow-badge');
+        return node('div', share.toLocaleString('en-US') + '%', 'flow-badge');
     }
     const defaults = { show: true, htmlFormatter: render };
     const group = (name, children) => ({
         name, value: children.reduce((sum, [, v]) => sum + v, 0),
         children: children.map(([name, value]) => ({ name, value }))
     });
-    const districts = ['湖滨', '科创', '文体', '商街'];
+    const districts = ['Lake', 'Tech', 'Arts', 'Market'];
     charts.registerMap('campus', { type: 'FeatureCollection', features: districts.map((name, i) => {
             const x = i % 2, y = Math.floor(i / 2);
             return { type: 'Feature', properties: { name }, geometry: { type: 'Polygon',
@@ -353,10 +353,10 @@ const seriesExamples = (() => {
         const narrow = chart.getWidth() < 620;
         const space = { left: 65, right: 65, top: 48, bottom: 48 };
         switch (id) {
-            // 关系图配置
+            // Graph options
             case 'graph': return { series: [{
                         type: 'graph', layout: 'none', ...space, roam: true, symbolSize: 10,
-                        data: ['沈岚', '林夏', '许洋', '方旭', '陈言', '于慧'].map((name, i) => {
+                        data: ['Lan', 'Xia', 'Yang', 'Xu', 'Yan', 'Hui'].map((name, i) => {
                             const [x, y] = [[1, 0], [0, 1], [2, 1], [1, 2], [0, 3], [2, 3]][i];
                             return { name, x, y };
                         }),
@@ -366,87 +366,87 @@ const seriesExamples = (() => {
                         emphasis: { focus: 'adjacency' },
                         label: { ...label, position: html && supported ? 'inside' : 'bottom', color: '#202444', htmlFormatter: person }
                     }] };
-            // 日历图配置
+            // Calendar options
             case 'calendar': return {
                 calendar: { left: 14, right: 14, top: 44, bottom: 20, orient: 'vertical',
                     range: ['2026-06-01', '2026-06-28'], cellSize: ['auto', 'auto'],
                     monthLabel: { show: false }, yearLabel: { show: false }, splitLine: { show: false },
                     itemStyle: { borderWidth: 2, borderColor: '#fff' },
-                    dayLabel: { firstDay: 1, nameMap: 'cn', margin: 16 } },
+                    dayLabel: { firstDay: 1, nameMap: 'en', margin: 16 } },
                 visualMap: { show: false, min: 0, max: 12, inRange: { color: ['#f4f6fa', '#bfeede'] } },
                 series: [{ type: 'heatmap', coordinateSystem: 'calendar',
                         data: [6, 8, 0, 4, 7, 0, 12, 3, 5, 0, 9, 4, 6, 10, 0, 6, 3, 7, 0, 8, 11, 5, 4, 0, 6, 3, 8, 10]
                             .map((km, i) => ['2026-06-' + String(i + 1).padStart(2, '0'), km]),
                         label: { ...label, formatter: '{@[1]}', htmlFormatter: day } }]
             };
-            // 桑基图配置
+            // Sankey options
             case 'sankey': return { series: [{ type: 'sankey', left: 14, right: 14, top: 35, bottom: 35,
                         nodeWidth: 12, nodeGap: 28, layoutIterations: 0,
-                        data: ['薪资', '其他', '收入', '住房', '消费', '储蓄'].map((name, i) => ({ name,
+                        data: ['Pay', 'Other', 'Income', 'Rent', 'Spending', 'Savings'].map((name, i) => ({ name,
                             value: [18000, 2000, 20000, 6500, 5500, 8000][i], label: { position: i > 2 ? 'left' : 'right' } })),
-                        links: [{ source: '薪资', target: '收入', value: 18000 }, { source: '其他', target: '收入', value: 2000 },
-                            { source: '收入', target: '住房', value: 6500 }, { source: '收入', target: '消费', value: 5500 },
-                            { source: '收入', target: '储蓄', value: 8000 }],
+                        links: [{ source: 'Pay', target: 'Income', value: 18000 }, { source: 'Other', target: 'Income', value: 2000 },
+                            { source: 'Income', target: 'Rent', value: 6500 }, { source: 'Income', target: 'Spending', value: 5500 },
+                            { source: 'Income', target: 'Savings', value: 8000 }],
                         edgeLabel: { ...label, htmlFormatter: flowLabel, formatter: '{c}',
                             htmlLayout: { avoidOverlap: true, gap: 4, maxShift: 26, priority: (p) => Number(p.value) } },
                         lineStyle: { color: 'gradient', opacity: 0.28 }, label, emphasis: { focus: 'adjacency' } }] };
-            // 树图配置
+            // Tree options
             case 'tree': return { series: [{ type: 'tree', ...space, orient: 'TB', symbolSize: 10,
-                        data: [{ name: '研发', value: 24, children: [group('应用', [['移动', 6], ['前端', 4]]),
-                                    group('平台', [['后端', 9], ['测试', 5]])] }], label: { ...label, position: 'top' } }] };
-            // 矩形树图配置
+                        data: [{ name: 'R&D', value: 24, children: [group('Apps', [['Mobile', 6], ['Web', 4]]),
+                                    group('Platform', [['Server', 9], ['QA', 5]])] }], label: { ...label, position: 'top' } }] };
+            // Treemap options
             case 'treemap': return { series: [{ type: 'treemap', top: 12, left: 14, right: 14, bottom: 40,
-                        data: [group('软件', [['订阅', 72], ['授权', 40]]), group('服务', [['实施', 34], ['支持', 24]])],
+                        data: [group('Software', [['Plans', 72], ['Licenses', 40]]), group('Services', [['Setup', 34], ['Support', 24]])],
                         levels: [{ upperLabel: { show: false } }, { itemStyle: { borderWidth: 4, gapWidth: 4 } }],
                         upperLabel: { ...label, height: 32 }, label: { ...label, position: 'inside' } }] };
-            // 地图配置
+            // Map options
             case 'map': return { series: [{ type: 'map', map: 'campus', roam: true,
                         data: districts.map((name, i) => ({ name, value: [1320, 862, 905, 1105][i],
                             itemStyle: { areaColor: ['#ccdfff', '#dcd5ff', '#b0e6de', '#faddac'][i] } })),
                         label, itemStyle: { borderColor: 'white', borderWidth: 3 } }] };
-            // 热力图配置
+            // Heatmap options
             case 'heatmap': return { grid: { left: 52, right: 18, top: 30, bottom: 36 },
-                xAxis: { type: 'category', data: ['一', '二', '三', '四', '五', '六', '日'] },
-                yAxis: { type: 'category', data: ['上午', '下午', '晚间', '深夜'] },
+                xAxis: { type: 'category', data: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
+                yAxis: { type: 'category', data: ['AM', 'PM', 'Evening', 'Night'] },
                 visualMap: { show: false, min: 1, max: 20, inRange: { color: ['#edf2ff', '#4b51b8'] } },
                 series: [{ type: 'heatmap', data: Array.from({ length: 28 }, (_, i) => [i % 7, Math.floor(i / 7), 1 + (i * 7 % 20)]),
                         itemStyle: { borderColor: '#fff', borderWidth: 3 }, label }] };
-            // 雷达图配置
+            // Radar options
             case 'radar': return { radar: { radius: narrow ? '50%' : '67%', axisName: { show: !html || !supported },
-                    indicator: ['效率', '稳定', '体验', '安全', '功能', '外观'].map(name => ({ name, max: 100 })) },
+                    indicator: ['Speed', 'Uptime', 'UX', 'Safety', 'Features', 'Design'].map(name => ({ name, max: 100 })) },
                 series: [{ type: 'radar', areaStyle: { opacity: 0.18 }, symbolSize: 7,
-                        data: [{ name: '产品评分', value: [96, 84, 82, 92, 76, 89] }], label: { ...label, position: 'top' } }] };
-            // 仪表盘配置
+                        data: [{ name: 'Product rating', value: [96, 84, 82, 92, 76, 89] }], label: { ...label, position: 'top' } }] };
+            // Gauge options
             case 'gauge': return { series: [{ type: 'gauge', radius: '79%', progress: { show: true, width: 14 },
-                        axisLine: { lineStyle: { width: 14 } }, pointer: { show: false }, data: [{ name: '项目进度', value: 76 }],
+                        axisLine: { lineStyle: { width: 14 } }, pointer: { show: false }, data: [{ name: 'Progress', value: 76 }],
                         title: { ...label, offsetCenter: [0, '-16%'] }, detail: { ...label, formatter: '{value}%', offsetCenter: [0, '18%'] } }] };
-            // 漏斗图配置
+            // Funnel options
             case 'funnel': return { series: [{ type: 'funnel', max: 4000, minSize: '25%', gap: 5,
-                        data: ['访问', '浏览', '加购', '结算', '支付'].map((name, i) => ({ name, value: [4000, 3100, 1800, 1200, 950][i] })),
+                        data: ['Visits', 'Views', 'Cart', 'Checkout', 'Paid'].map((name, i) => ({ name, value: [4000, 3100, 1800, 1200, 950][i] })),
                         label: { ...label, position: 'inside' } }] };
-            // 旭日图配置
+            // Sunburst options
             case 'sunburst': return { series: [{ type: 'sunburst', radius: ['14%', '90%'],
-                        data: [group('生活', [['餐饮', 600], ['交通', 400]]), group('休闲', [['运动', 500], ['旅行', 500]])],
+                        data: [group('Living', [['Food', 600], ['Travel', 400]]), group('Leisure', [['Sports', 500], ['Trips', 500]])],
                         label: { ...label, rotate: 0 } }] };
-            // 和弦图配置
+            // Chord options
             case 'chord': return { series: [{ type: 'chord', radius: ['48%', '58%'],
-                        data: ['设计', '开发', '测试', '运营'].map(name => ({ name })),
-                        links: [{ source: '设计', target: '开发', value: 14 }, { source: '开发', target: '测试', value: 11 },
-                            { source: '测试', target: '运营', value: 8 }, { source: '运营', target: '设计', value: 12 }],
+                        data: ['Design', 'Dev', 'QA', 'Ops'].map(name => ({ name })),
+                        links: [{ source: 'Design', target: 'Dev', value: 14 }, { source: 'Dev', target: 'QA', value: 11 },
+                            { source: 'QA', target: 'Ops', value: 8 }, { source: 'Ops', target: 'Design', value: 12 }],
                         label: { ...label, rotate: 0 } }] };
-            // 路径图配置
+            // Lines options
             case 'lines': return { grid: space, xAxis: { min: 0, max: 10, show: false }, yAxis: { min: 0, max: 10, show: false },
                 series: [{ type: 'lines', coordinateSystem: 'cartesian2d', symbol: ['circle', 'arrow'], symbolSize: 12,
                         lineStyle: { width: 3, opacity: 1 }, data: [
-                            { name: '北线', coords: [[0, 5], [9, 9]], value: 28 }, { name: '中线', coords: [[0, 5], [10, 5]], value: 19 },
-                            { name: '南线', coords: [[0, 5], [8, 1]], value: 23 }
+                            { name: 'North', coords: [[0, 5], [9, 9]], value: 28 }, { name: 'Central', coords: [[0, 5], [10, 5]], value: 19 },
+                            { name: 'South', coords: [[0, 5], [8, 1]], value: 23 }
                         ], label: { ...label, position: 'middle' } }] };
-            // 涟漪散点配置
+            // Ripple options
             case 'effectScatter': return { grid: space, xAxis: { min: 0, max: 10 }, yAxis: { min: 0, max: 100 },
-                series: [{ type: 'effectScatter', symbolSize: 16, data: [{ name: '东站', value: [2, 60] },
-                            { name: '北站', value: [5, 29] }, { name: '西站', value: [8, 77] }], label: { ...label, position: 'top' } }] };
-            // 象形柱图配置
-            case 'pictorialBar': return { grid: { ...space, right: 100 }, xAxis: { max: 100 }, yAxis: { type: 'category', data: ['一楼', '二楼', '三楼', '四楼'] },
+                series: [{ type: 'effectScatter', symbolSize: 16, data: [{ name: 'East', value: [2, 60] },
+                            { name: 'North', value: [5, 29] }, { name: 'West', value: [8, 77] }], label: { ...label, position: 'top' } }] };
+            // Pictorial options
+            case 'pictorialBar': return { grid: { ...space, right: 100 }, xAxis: { max: 100 }, yAxis: { type: 'category', data: ['Floor 1', 'Floor 2', 'Floor 3', 'Floor 4'] },
                 series: [{ type: 'pictorialBar', symbol: 'roundRect', symbolSize: [12, 26], symbolRepeat: true,
                         data: [48, 80, 57, 72], label: { ...label, position: 'right' } }] };
         }
@@ -454,32 +454,32 @@ const seriesExamples = (() => {
     return { option, colors };
 })();
 const seriesInfo = {
-    graph: ['关系图', '产品协作网络', '人员与职责'],
-    calendar: ['日历图', '四周跑步记录', '每日里程 · 目标 10 km'],
-    sankey: ['桑基图', '家庭月度收支', '金额 · 元'],
-    tree: ['树图', '研发组织架构', '团队人数'],
-    treemap: ['矩形树图', '业务收入构成', '金额 · 万元'],
-    map: ['地图', '园区客流', '虚构分区 · 人次'],
-    heatmap: ['热力图', '每周访问分布', '日均访问量 · 千次'],
-    radar: ['雷达图', '产品体验评分', '各指标满分 100'],
-    gauge: ['仪表盘', '月度目标', '已完成比例'],
-    funnel: ['漏斗图', '购买转化', '独立访客数'],
-    sunburst: ['旭日图', '家庭支出', '金额 · 元'],
-    chord: ['和弦图', '跨团队协作', '团队间的需求流转'],
-    lines: ['路径图', '配送线路', '路线 · 分钟'],
-    effectScatter: ['涟漪散点', '实时监测', '各站点负载率'],
-    pictorialBar: ['象形柱图', '工位使用情况', '已占用工位数'],
+    graph: ['Graph', 'Product team network', 'People and roles'],
+    calendar: ['Calendar', 'Four weeks of running', 'Daily distance · 10 km goal'],
+    sankey: ['Sankey', 'Monthly household budget', 'CNY'],
+    tree: ['Tree', 'Engineering teams', 'Headcount'],
+    treemap: ['Treemap', 'Revenue breakdown', 'CNY × 10,000'],
+    map: ['Map', 'Campus foot traffic', 'Illustrative zones · Visits'],
+    heatmap: ['Heatmap', 'Weekly traffic', 'Daily visits · Thousands'],
+    radar: ['Radar', 'Product experience', 'Scores out of 100'],
+    gauge: ['Gauge', 'Monthly goal', 'Progress'],
+    funnel: ['Funnel', 'Purchase funnel', 'Unique visitors'],
+    sunburst: ['Sunburst', 'Household spending', 'CNY'],
+    chord: ['Chord', 'Cross-team requests', 'Request flows'],
+    lines: ['Lines', 'Delivery routes', 'Travel time · Minutes'],
+    effectScatter: ['Ripple', 'Live monitoring', 'Station load'],
+    pictorialBar: ['Pictorial', 'Desk occupancy', 'Occupied desks'],
 };
 function isScene(id) {
     return Object.prototype.hasOwnProperty.call(scenes.info, id);
 }
 const catalog = { ...examples, ...seriesInfo, ...scenes.info };
 const groups = [
-    ['精选案例', ['people', 'stocks', 'kpi', 'avoidance']],
-    ['常用图表', ['bar', 'pie', 'scatter', 'funnel', 'radar', 'gauge']],
-    ['关系与层级', ['graph', 'tree', 'sankey', 'treemap', 'chord', 'sunburst']],
-    ['空间与分布', ['map', 'lines', 'heatmap', 'calendar']],
-    ['更多示例', ['effectScatter', 'components', 'interactive', 'pictorialBar']]
+    ['Featured', ['people', 'stocks', 'kpi', 'avoidance']],
+    ['Popular', ['bar', 'pie', 'scatter', 'funnel', 'radar', 'gauge']],
+    ['Networks & hierarchies', ['graph', 'tree', 'sankey', 'treemap', 'chord', 'sunburst']],
+    ['Spatial & distribution', ['map', 'lines', 'heatmap', 'calendar']],
+    ['More examples', ['effectScatter', 'components', 'interactive', 'pictorialBar']]
 ];
 function isSeries(id) {
     return Object.prototype.hasOwnProperty.call(seriesInfo, id);
@@ -560,10 +560,10 @@ async function update(patch = false, zoom = false) {
     const [, title, unit] = catalog[type];
     const series = isSeries(type);
     $('title').textContent = title;
-    $('unit').textContent = unit + (type === 'people' ? '' : ' · 模拟数据');
-    $('note').textContent = type === 'sankey' ? '连接带标签显示该笔资金占总收入的比例。空间不足时优先保留金额较大的标签。'
+    $('unit').textContent = unit + (type === 'people' ? '' : ' · Sample data');
+    $('note').textContent = type === 'sankey' ? 'Link labels show each flow as a share of total income. Larger amounts get priority when space is tight.'
         : isScene(type) ? scenes.info[type][3] : series
-            ? '标签由系列配置生成。重复渲染可查看节点复用情况。'
+            ? 'Labels come from the series options. Render again to check node reuse.'
             : examples[type][3];
     for (const link of $('examples').querySelectorAll('a')) {
         if (link.hash === '#' + type)
@@ -572,7 +572,7 @@ async function update(patch = false, zoom = false) {
             link.removeAttribute('aria-current');
     }
     $('detail').hidden = type !== 'interactive';
-    $('detail').textContent = '点击散点查看渠道数据';
+    $('detail').textContent = 'Select a point to inspect the channel';
     $('chart').setAttribute('role', 'img');
     $('chart').setAttribute('aria-label', title);
     button('change').hidden = series || type === 'people' || type === 'avoidance';
@@ -592,7 +592,7 @@ async function update(patch = false, zoom = false) {
     button('patch').disabled = true;
     button('save').disabled = true;
     $('status').dataset.mode = 'pending';
-    $('status').textContent = '正在绘制…';
+    $('status').textContent = 'Rendering…';
     $('stats').textContent = '';
     try {
         const result = zoom && type === 'avoidance' ? await settleNative(chart, type, job) : await renderExample(type, patch);
@@ -607,16 +607,16 @@ async function update(patch = false, zoom = false) {
         button('cssMode').setAttribute('aria-pressed', String(active));
         button('richMode').setAttribute('aria-pressed', String(!active));
         $('status').dataset.mode = active ? 'html' : result.mode;
-        $('status').textContent = active ? 'HTML-in-Canvas' : '原生标签';
+        $('status').textContent = active ? 'HTML-in-Canvas' : 'Native labels';
         if (active && result.layout && type !== 'avoidance') {
-            $('note').textContent += ' 本轮移动 ' + result.layout.moved + ' 个，隐藏 ' + result.layout.hidden + ' 个。';
+            $('note').textContent += ' Moved ' + result.layout.moved + ', hidden ' + result.layout.hidden + '.';
         }
         $('stats').textContent = active
-            ? '新绘制 ' + result.rendered + ' · 复用 ' + result.reused
+            ? 'Drawn ' + result.rendered + ' · Reused ' + result.reused
             : '';
         $('notice').textContent = !supported
-            ? '当前浏览器不支持 HTML-in-Canvas，已使用原生标签。'
-            : html && !active ? 'HTML 标签绘制失败（' + result.reason + '），已回退到原生标签。'
+            ? 'This browser does not support HTML-in-Canvas. Native ECharts labels are shown.'
+            : html && !active ? 'HTML rendering failed (' + result.reason + '). Using native labels.'
                 : '';
         button('patch').disabled = type !== 'bar';
         button('save').disabled = false;
@@ -624,7 +624,7 @@ async function update(patch = false, zoom = false) {
     catch (error) {
         if (job !== revision)
             return;
-        $('status').textContent = '绘制失败';
+        $('status').textContent = 'Render failed';
         $('notice').textContent = error instanceof Error ? error.message : String(error);
         console.error(error);
     }

@@ -322,7 +322,7 @@ h2 { font-size: 18px; font-weight: 650 }
   .ehl-day { font-size:10px }
 }
 
-/* 精选案例的标签由扩展绘制到 Canvas。 */
+/* The extension draws these featured labels on the canvas. */
 .cast-card,.stock-tile,.stock-sector,.metric-card {
   font:500 12px/1.25 system-ui,"PingFang SC",sans-serif; white-space:nowrap;
   font-variant-numeric:tabular-nums; box-sizing:border-box
@@ -380,7 +380,7 @@ h2 { font-size: 18px; font-weight: 650 }
   .relation-badge,.flow-badge { padding:2px 4px; font-size:10px }
 }
 
-/* 自动避让 */
+/* Collision avoidance */
 #avoidControls, #avoidReport { padding:12px 20px; font-size:13px; color:var(--muted) }
 #avoidControls { border-top:1px solid var(--line) }
 .station-row, .station-row label { display:flex; align-items:center; gap:6px }
