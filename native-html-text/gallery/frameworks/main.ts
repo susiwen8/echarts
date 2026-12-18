@@ -16,7 +16,9 @@ function active() {
   return name === 'svelte' || name === 'react' ? name : 'vue';
 }
 
-async function update() {
+async function update(edit = false) {
+  const save = el('save') as HTMLButtonElement;
+  save.disabled = true;
   const job = ++revision;
   const framework = active();
   const color = colors[framework];
@@ -37,12 +39,13 @@ async function update() {
     mounted.set(i,{key,node,dispose:renderers[framework](node,amount)});
   });
   const option = {
-    animation: false,
+    animation: edit && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    animationDuration: 0, animationDurationUpdate: 520, animationEasingUpdate: 'cubicInOut' as const,
     grid: {left:52, top:48, bottom:44, right:narrow ? 86 : 30},
     xAxis: narrow ? value : city,
     yAxis: narrow ? city : value,
     series: [{
-      type:'bar' as const, data, barMaxWidth:46,
+      id:'cities', type:'bar' as const, data:data.slice(), barMaxWidth:46,
       itemStyle:{color, borderRadius:5},
       label: !supported ? native : declarative ? {
         ...native, renderMode:'html' as const,
@@ -58,20 +61,31 @@ async function update() {
   el('stats').textContent = '';
   el('status').textContent = '正在绘制…';
   const start = performance.now();
-  chart.setOption(option, {notMerge:true});
-  if (supported && !declarative) {
-    chart.setOption({graphic:{elements:data.map((amount,i)=>{
+  // The grid is fixed during a data edit. Submit bars and graphic labels
+  // in one frame so the second setOption cannot restart the bar transition.
+  const graphics = () => ({elements:data.map((amount,i)=>{
       const [x,y]=chart.convertToPixel({seriesIndex:0},narrow ? [amount,i] : [i,amount]);
       return {
         type:'html' as const, id:'city'+i, z:10,
+        transition: narrow ? 'x' as const : 'y' as const,
         left:narrow ? x+5 : x-39, top:narrow ? y-15 : y-36,
         style:{width:78,height:30,text:String(amount)},
         htmlFormatter:()=>mounted.get(i)!.node
       };
-    })}});
+    })});
+  const graphic = supported && !declarative;
+  if (edit && graphic) chart.setOption({...option, graphic:graphics()});
+  else {
+    chart.setOption(option, {notMerge:!edit});
+    if (graphic) chart.setOption({graphic:graphics()});
   }
+  while (edit && job === revision && !chart.getZr().animation.isFinished()) {
+    await new Promise(requestAnimationFrame);
+  }
+  if (job !== revision) return;
   const ready=supported && await chart.whenHTMLTextReady(10000);
-  if (job!==revision) return;
+  if (job !== revision) return;
+  save.disabled = false;
   el('status').dataset.mode=ready ? 'html' : 'native';
   el('status').textContent=ready ? 'HTML-in-Canvas' : '原生标签';
   el('stats').textContent='新绘制 '+(mounted.size-reused)+' · 复用 '+reused
@@ -90,7 +104,7 @@ for (const id of ['declarative','imperative']) {
   };
 }
 el('again').onclick = () => { void update(); };
-el('change').onclick = () => { data[0] = data[0]===721 ? 854 : 721; void update(); };
+el('change').onclick = () => { data[0] = data[0]===721 ? 854 : 721; void update(true); };
 el('save').onclick = async () => {
   await chart.whenHTMLTextReady(10000);
   const a = document.createElement('a');

@@ -93,6 +93,10 @@ async function exerciseShowcase() {
     const chart = echarts.getInstanceByDom(host);
     async function ready() {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const deadline = performance.now() + 5000;
+        while ($('#save').disabled && performance.now() < deadline) {
+            await new Promise(requestAnimationFrame);
+        }
         if (!(await chart.whenHTMLTextReady(5000))) throw Error('HTMLText timeout');
         if ($('#notice').textContent || $('#save').disabled) throw Error('Showcase did not settle');
     }

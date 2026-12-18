@@ -48,7 +48,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: susiwen8/zrender
-          ref: fcfd42e3a6e47d898bf177100e30ae38216bbac3
+          ref: 14cbda35f90be49576e037216e984f67dc4945c5
           path: .gallery-zrender
           persist-credentials: false
       - name: Verify bilingual gallery and keyboard controls

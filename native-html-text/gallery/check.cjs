@@ -4,6 +4,41 @@ const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
+async function checkTransitions(page, url) {
+    await page.goto(url + '#bar');
+    await page.waitForSelector('#status[data-mode="html"]');
+    const result = await page.evaluate(async () => {
+        const chart = echarts.getInstanceByDom(document.getElementById('chart'));
+        const save = document.getElementById('save');
+        const read = () => {
+            const bar = chart.getModel().getSeriesByIndex(0).getData().getItemGraphicEl(0);
+            return [bar.shape.height, bar.getTextContent().getComputedTransform()[5]];
+        };
+        const start = read();
+        document.getElementById('change').click();
+        const samples = [];
+        const deadline = performance.now() + 5000;
+        while (save.disabled && performance.now() < deadline) {
+            await new Promise(requestAnimationFrame);
+            samples.push(read());
+        }
+        const end = read();
+        return {
+            ready: !save.disabled && document.getElementById('status').dataset.mode === 'html',
+            moved: samples.some(frame => frame.every((v, i) => (v - start[i]) * (end[i] - v) > 0.01))
+        };
+    });
+    assert.ok(result.ready, 'export is available after the last frame');
+    assert.ok(result.moved, 'bar and label both pass through intermediate positions');
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await page.click('#patch');
+    await page.waitForSelector('#status[data-mode="html"]');
+    assert.equal(await page.evaluate(() =>
+        echarts.getInstanceByDom(document.getElementById('chart')).getOption().animation), false);
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    console.log('PASS data transition, label motion and reduced motion');
+}
+
 async function run() {
     const browser = await chromium.launch({channel:'chrome'});
     try {
@@ -12,6 +47,7 @@ async function run() {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         const url = file => pathToFileURL(path.resolve(__dirname,'site',file)).href;
+        await checkTransitions(page, url('index.html'));
         const children = page.locator('#chart canvas [drawable]');
         const wait = async (expected) => page.waitForFunction(n =>
             document.querySelectorAll('#chart canvas [drawable]').length === n,expected);

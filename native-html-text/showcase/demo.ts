@@ -151,7 +151,7 @@ function dashboard() {
                 button.querySelector('strong')!.textContent = amount;
                 button.onclick = () => {
                     metric = i;
-                    void render();
+                    void render(false, true);
                 };
                 return button;
             }
@@ -169,7 +169,7 @@ function dashboard() {
                         days === 7 ? 0 : 1,
                         (index) => {
                             days = index ? 14 : 7;
-                            void render();
+                            void render(false, true);
                         },
                         previous
                     )
@@ -413,7 +413,7 @@ function showCode() {
     const lines = text.slice(0, text.indexOf(markers[index])).split('\n').length - 1;
     pre.scrollTop = css ? 0 : lines * parseFloat(getComputedStyle(pre).lineHeight);
 }
-async function render(reset = false) {
+async function render(reset = false, edit = false) {
     const job = ++revision;
     const save = $('save') as HTMLButtonElement;
     save.disabled = true;
@@ -425,9 +425,20 @@ async function render(reset = false) {
     if (chart.getWidth() !== host.clientWidth || chart.getHeight() !== host.clientHeight) chart.resize();
     const option = {dashboard, typography, accessible}[current]();
     chart.setOption(
-        {...option, animation: false, aria: {enabled: true, label: {description: title}}},
+        {
+            ...option,
+            animation: edit && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+            animationDuration: 0,
+            animationDurationUpdate: 580,
+            animationEasingUpdate: 'cubicInOut',
+            aria: {enabled: true, label: {description: title}}
+        },
         {notMerge: reset}
     );
+    while (edit && job === revision && !chart.getZr().animation.isFinished()) {
+        await new Promise(requestAnimationFrame);
+    }
+    if (job !== revision) return;
     const ready = await chart.whenHTMLTextReady(5000);
     if (job !== revision) return;
     const count = host.querySelectorAll('canvas [drawable]').length;
@@ -475,7 +486,7 @@ $('save').onclick = async () => {
 };
 $('refresh').onclick = () => {
     tick = 1 - tick;
-    void render();
+    void render(false, true);
 };
 $('styles').onclick = () => {
     css = !css;

@@ -26,7 +26,7 @@ bundle or DOM overlay is used.
 ## Build and verify
 
 Use Node 22 and sibling checkouts named `echarts` and `zrender` on
-`feat/native-html-text` (ZRender example revision `fcfd42e`).
+`feat/native-html-text` (ZRender example revision `14cbda3`).
 From the ECharts root, build the native bundle as described in the parent
 README, then run the following commands.
 

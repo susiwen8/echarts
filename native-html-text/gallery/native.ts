@@ -76,14 +76,20 @@ function bindNative(instance:ChartInstance,id:string) {
   return entries;
 }
 
-async function settleNative(instance:ChartInstance,id:string,job:number):Promise<GalleryResult> {
+async function settleNative(instance:ChartInstance,id:string,job:number,updating=false):Promise<GalleryResult> {
+  const entries = html && supported ? bindNative(instance,id) : [];
+  // Attach live labels before the first motion frame. Compute collision
+  // offsets and enable export only at the final coordinates.
+  while (updating && job===revision && !instance.getZr().animation.isFinished()) {
+    await new Promise(requestAnimationFrame);
+  }
+  const cancelled:GalleryResult={mode:'cancelled',rendered:0,reused:0};
+  if (job!==revision) return cancelled;
   if (!html || !supported) {
     instance.getZr().refreshImmediately();
     return {mode:'native',rendered:0,reused:0};
   }
-  const entries=bindNative(instance,id);
   const ready=await instance.whenHTMLTextReady(10000);
-  const cancelled:GalleryResult={mode:'cancelled',rendered:0,reused:0};
   if (job!==revision) return cancelled;
   if (!ready) throw Error('HTMLText paint timed out');
   let layout:LayoutStats|undefined;
