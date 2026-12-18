@@ -16635,24 +16635,33 @@ var echarts = (() => {
     return statesText;
   }
   var htmlTextOwner = makeInner();
-  function applyHTMLText(text, option, params, htmlType) {
-    const owner = htmlTextOwner(text);
-    const factory = option.htmlFormatter;
-    const previous = owner.factory === factory ? owner.node : null;
-    if ((option.renderMode === "html" || htmlType && option.renderMode == null) && isFunction(factory)) {
+  function resolveHTMLText(factory, params, previous) {
+    if (isFunction(factory)) {
       try {
         const node = previous ? factory(params, previous) : factory(params);
         if (node instanceof HTMLElement && (!node.parentNode || node === previous)) {
-          owner.factory = factory;
-          owner.node = node;
-          owner.revision = (owner.revision || 0) + 1;
-          text.setStyle({ html: node, htmlRevision: owner.revision });
-          return;
+          return node;
         }
       } catch (e2) {
         if (false) {
           warn("HTML text factory failed. Using plain text.");
         }
+      }
+    }
+    return null;
+  }
+  function applyHTMLText(text, option, params, htmlType) {
+    const owner = htmlTextOwner(text);
+    const factory = option.htmlFormatter;
+    const previous = owner.factory === factory ? owner.node : null;
+    if (option.renderMode === "html" || htmlType && option.renderMode == null) {
+      const node = resolveHTMLText(factory, params, previous);
+      if (node) {
+        owner.factory = factory;
+        owner.node = node;
+        owner.revision = (owner.revision || 0) + 1;
+        text.setStyle({ html: node, htmlRevision: owner.revision });
+        return;
       }
     }
     if (owner.node) {
@@ -52302,9 +52311,9 @@ echarts.use([${seriesImportName}]);`);
      * Format label
      * @param name Region name
      */
-    getFormattedLabel(name, status) {
+    getFormattedLabel(name, status, dataType, labelDimIndex, override) {
       const regionModel = this.getRegionModel(name);
-      const formatter = status === "normal" ? regionModel.get(["label", "formatter"]) : regionModel.get(["emphasis", "label", "formatter"]);
+      const formatter = override != null ? override : status === "normal" ? regionModel.get(["label", "formatter"]) : regionModel.get(["emphasis", "label", "formatter"]);
       const params = {
         name
       };
@@ -59555,11 +59564,8 @@ echarts.use([${seriesImportName}]);`);
         }
         if (labelModel.get("show")) {
           const distance2 = labelModel.get("distance") + splitLineDistance;
-          const label = formatLabel(
-            // multiply firstly to avoid rounding error.
-            round2(i * (maxVal - minVal) / splitNumber + minVal, DEFAULT_PRECISION_FOR_ROUNDING_ERROR),
-            labelModel.get("formatter")
-          );
+          const value = round2(i * (maxVal - minVal) / splitNumber + minVal, DEFAULT_PRECISION_FOR_ROUNDING_ERROR);
+          const label = formatLabel(value, labelModel.get("formatter"));
           const autoColor = getColor2(i / splitNumber);
           const textStyleX = unitX * (r - splitLineLen - distance2) + cx;
           const textStyleY = unitY * (r - splitLineLen - distance2) + cy;
@@ -59575,8 +59581,9 @@ echarts.use([${seriesImportName}]);`);
           } else if (isNumber(rotateType)) {
             rotate2 = rotateType * Math.PI / 180;
           }
+          let textEl;
           if (rotate2 === 0) {
-            group.add(new Text_default({
+            textEl = new Text_default({
               style: createTextStyle(labelModel, {
                 text: label,
                 x: textStyleX,
@@ -59587,9 +59594,9 @@ echarts.use([${seriesImportName}]);`);
                 inheritColor: autoColor
               }),
               silent: true
-            }));
+            });
           } else {
-            group.add(new Text_default({
+            textEl = new Text_default({
               style: createTextStyle(labelModel, {
                 text: label,
                 x: textStyleX,
@@ -59603,8 +59610,15 @@ echarts.use([${seriesImportName}]);`);
               originX: textStyleX,
               originY: textStyleY,
               rotation: rotate2
-            }));
+            });
           }
+          if (ecModel.supportsHTMLText && labelModel.get("renderMode") === "html") {
+            applyHTMLText(textEl, {
+              renderMode: "html",
+              htmlFormatter: labelModel.get("htmlFormatter")
+            }, { value, text: label, index: i, seriesIndex: seriesModel.seriesIndex });
+          }
+          group.add(textEl);
         }
         if (tickModel.get("show") && i !== splitNumber) {
           let distance2 = tickModel.get("distance");
@@ -70068,6 +70082,9 @@ echarts.use([${seriesImportName}]);`);
         const labelEl = inner14(group).labelEl = new Text_default(
           clone4(elOption.label)
         );
+        if (elOption.layoutLabel) {
+          labelEl.attr(elOption.layoutLabel(labelEl));
+        }
         group.add(labelEl);
         updateLabelShowHide(labelEl, axisPointerModel);
       }
@@ -70089,14 +70106,8 @@ echarts.use([${seriesImportName}]);`);
       const labelEl = inner14(group).labelEl;
       if (labelEl) {
         labelEl.setStyle(elOption.label.style);
-        updateProps3(labelEl, {
-          // Consider text length change in vertical axis, animation should
-          // be used on shape, otherwise the effect will be weird.
-          // TODOTODO
-          // shape: elOption.label.shape,
-          x: elOption.label.x,
-          y: elOption.label.y
-        });
+        const position2 = elOption.layoutLabel ? elOption.layoutLabel(labelEl) : elOption.label;
+        updateProps3(labelEl, { x: position2.x, y: position2.y });
         updateLabelShowHide(labelEl, axisPointerModel);
       }
     }
@@ -70313,38 +70324,41 @@ echarts.use([${seriesImportName}]);`);
   }
   function buildLabelElOption(elOption, axisModel, axisPointerModel, api, labelPos) {
     const value = axisPointerModel.get("value");
-    const text = getValueLabel(
-      value,
-      axisModel.axis,
-      axisModel.ecModel,
-      axisPointerModel.get("seriesDataIndices"),
-      {
-        precision: axisPointerModel.get(["label", "precision"]),
-        formatter: axisPointerModel.get(["label", "formatter"])
-      }
-    );
     const labelModel = axisPointerModel.getModel("label");
+    const axis = axisModel.axis;
+    const seriesData = axisPointerModel.get("seriesDataIndices");
+    const html = axisModel.ecModel.supportsHTMLText && labelModel.get("show") && labelModel.get("renderMode") === "html";
+    const params = html && getLabelParams(axis.scale.parse(value), axis, axisModel.ecModel, seriesData);
+    const text = getValueLabel(value, axis, axisModel.ecModel, seriesData, {
+      precision: labelModel.get("precision"),
+      formatter: labelModel.get("formatter"),
+      params
+    });
     const paddings = normalizeCssArray2(labelModel.get("padding") || 0);
     const font = labelModel.getFont();
-    const textRect = getBoundingRect(text, font);
-    const position2 = labelPos.position;
-    const width = textRect.width + paddings[1] + paddings[3];
-    const height = textRect.height + paddings[0] + paddings[2];
-    const align = labelPos.align;
-    align === "right" && (position2[0] -= width);
-    align === "center" && (position2[0] -= width / 2);
-    const verticalAlign = labelPos.verticalAlign;
-    verticalAlign === "bottom" && (position2[1] -= height);
-    verticalAlign === "middle" && (position2[1] -= height / 2);
-    confineInContainer(position2, width, height, api);
+    elOption.layoutLabel = (labelEl) => {
+      if (html || labelEl.style.html) {
+        applyHTMLText(labelEl, {
+          renderMode: html ? "html" : "richText",
+          htmlFormatter: labelModel.get("htmlFormatter")
+        }, extend({ text }, params));
+      }
+      const rect = labelEl.style.html ? labelEl.getBoundingRect() : getBoundingRect(text, font);
+      const width = labelEl.style.html ? rect.width : rect.width + paddings[1] + paddings[3];
+      const height = labelEl.style.html ? rect.height : rect.height + paddings[0] + paddings[2];
+      const { position: position2, align, verticalAlign } = labelPos;
+      align === "right" && (position2[0] -= width);
+      align === "center" && (position2[0] -= width / 2);
+      verticalAlign === "bottom" && (position2[1] -= height);
+      verticalAlign === "middle" && (position2[1] -= height / 2);
+      confineInContainer(position2, width, height, api);
+      return { x: position2[0], y: position2[1] };
+    };
     let bgColor = labelModel.get("backgroundColor");
     if (!bgColor || bgColor === "auto") {
       bgColor = axisModel.get(["axisLine", "lineStyle", "color"]);
     }
     elOption.label = {
-      // shape: {x: 0, y: 0, width: width, height: height, r: labelModel.get('borderRadius')},
-      x: position2[0],
-      y: position2[1],
       style: createTextStyle(labelModel, {
         text,
         font,
@@ -70364,6 +70378,21 @@ echarts.use([${seriesImportName}]);`);
     position2[0] = Math.max(position2[0], 0);
     position2[1] = Math.max(position2[1], 0);
   }
+  function getLabelParams(value, axis, ecModel, seriesDataIndices) {
+    const params = {
+      value: getAxisRawValue(axis, { value }),
+      axisDimension: axis.dim,
+      axisIndex: axis.model.componentIndex,
+      seriesData: []
+    };
+    each(seriesDataIndices, function(idxItem) {
+      const series = ecModel.getSeriesByIndex(idxItem.seriesIndex);
+      const dataIndex = idxItem.dataIndexInside;
+      const dataParams = series && series.getDataParams(dataIndex);
+      dataParams && params.seriesData.push(dataParams);
+    });
+    return params;
+  }
   function getValueLabel(value, axis, ecModel, seriesDataIndices, opt) {
     value = axis.scale.parse(value);
     let text = axis.scale.getLabel(
@@ -70378,23 +70407,10 @@ echarts.use([${seriesImportName}]);`);
     );
     const formatter = opt.formatter;
     if (formatter) {
-      const params = {
-        value: getAxisRawValue(axis, { value }),
-        axisDimension: axis.dim,
-        axisIndex: axis.index,
-        // Only Carteian Axis has index
-        seriesData: []
-      };
-      each(seriesDataIndices, function(idxItem) {
-        const series = ecModel.getSeriesByIndex(idxItem.seriesIndex);
-        const dataIndex = idxItem.dataIndexInside;
-        const dataParams = series && series.getDataParams(dataIndex);
-        dataParams && params.seriesData.push(dataParams);
-      });
       if (isString(formatter)) {
         text = stringReplace(formatter, "{value}", text);
       } else if (isFunction(formatter)) {
-        text = formatter(params);
+        text = formatter(opt.params || getLabelParams(value, axis, ecModel, seriesDataIndices));
       }
     }
     return text;
@@ -71897,6 +71913,19 @@ echarts.use([${seriesImportName}]);`);
             verticalAlign: labelTextVerticalAlign
           })
         });
+        if (angleAxisModel.ecModel.supportsHTMLText && labelModel.get("renderMode") === "html") {
+          const axis = angleAxisModel.axis;
+          applyHTMLText(textEl, {
+            renderMode: "html",
+            htmlFormatter: labelModel.get("htmlFormatter")
+          }, {
+            value: axis.type === "category" ? labelItem.rawLabel : tickValue,
+            text: labelItem.formattedLabel,
+            index: idx,
+            axisIndex: angleAxisModel.componentIndex,
+            axisDim: axis.dim
+          });
+        }
         group.add(textEl);
         setTooltipConfig({
           el: textEl,
@@ -73197,6 +73226,12 @@ echarts.use([${seriesImportName}]);`);
         silent: yearLabel.get("silent")
       });
       yearText.attr(this._yearTextPositionControl(yearText, posPoints[pos], orient, pos, margin));
+      if (calendarModel.ecModel.supportsHTMLText && yearLabel.get("renderMode") === "html") {
+        applyHTMLText(yearText, {
+          renderMode: "html",
+          htmlFormatter: yearLabel.get("htmlFormatter")
+        }, extend({ text: content, componentIndex: calendarModel.componentIndex }, params));
+      }
       group.add(yearText);
     }
     _monthTextPositionControl(point, isCenter, orient, position2, margin) {
@@ -73275,6 +73310,12 @@ echarts.use([${seriesImportName}]);`);
           ),
           silent: labelSilent
         });
+        if (calendarModel.ecModel.supportsHTMLText && monthLabel.get("renderMode") === "html") {
+          applyHTMLText(monthText, {
+            renderMode: "html",
+            htmlFormatter: monthLabel.get("htmlFormatter")
+          }, extend({ text: content, componentIndex: calendarModel.componentIndex }, params));
+        }
         group.add(monthText);
       }
     }
@@ -73346,6 +73387,12 @@ echarts.use([${seriesImportName}]);`);
           ),
           silent: labelSilent
         });
+        if (calendarModel.ecModel.supportsHTMLText && dayLabel.get("renderMode") === "html") {
+          applyHTMLText(weekText, {
+            renderMode: "html",
+            htmlFormatter: dayLabel.get("htmlFormatter")
+          }, { day, nameMap: nameMap[day], text: nameMap[day], componentIndex: calendarModel.componentIndex });
+        }
         group.add(weekText);
       }
     }
@@ -74640,15 +74687,16 @@ echarts.use([${seriesImportName}]);`);
       _tmpCellLabelModel.parentModel = parentLabelModel;
       _tmpCellLabelModel.ecModel = ecModel;
       const formatter = _tmpCellLabelModel.getShallow("formatter");
+      const html = ecModel.supportsHTMLText && _tmpCellLabelModel.getShallow("renderMode") === "html";
+      const params = formatter || html ? {
+        componentType: "matrix",
+        componentIndex: matrixModel.componentIndex,
+        name: text,
+        value: textValue,
+        coord: xyLocator.slice(),
+        $vars: ["name", "value", "coord"]
+      } : null;
       if (formatter) {
-        const params = {
-          componentType: "matrix",
-          componentIndex: matrixModel.componentIndex,
-          name: text,
-          value: textValue,
-          coord: xyLocator.slice(),
-          $vars: ["name", "value", "coord"]
-        };
         if (isString(formatter)) {
           text = formatTplSimple(formatter, params);
         } else if (isFunction(formatter)) {
@@ -74673,6 +74721,12 @@ echarts.use([${seriesImportName}]);`);
       cellText = cellRect.getTextContent();
       if (cellText) {
         cellText.z2 = z2 + 1;
+        if (html && !cellText.ignore) {
+          applyHTMLText(cellText, {
+            renderMode: "html",
+            htmlFormatter: _tmpCellLabelModel.getShallow("htmlFormatter")
+          }, extend({ text }, params));
+        }
         const style = cellText.style;
         if (style && (style.overflow && style.overflow !== "none" && style.lineOverflow)) {
           const clipShape = {};
@@ -76483,6 +76537,8 @@ echarts.use([${seriesImportName}]);`);
       }
       const itemSize = +toolboxModel.get("itemSize");
       const isVertical = toolboxModel.get("orient") === "vertical";
+      const textStyle = ecModel.supportsHTMLText && toolboxModel.get("textStyle");
+      const htmlTitle = textStyle && textStyle.renderMode === "html";
       const featureOpts = toolboxModel.get("feature") || {};
       const features2 = this._features || (this._features = createHashMap());
       const newFeatureNames = [];
@@ -76623,6 +76679,17 @@ echarts.use([${seriesImportName}]);`);
               position: iconStyleEmphasisModel.get("textPosition") || defaultTextPosition
             });
             textContent.ignore = !toolboxModel.get("showTitle");
+            if (htmlTitle && !textContent.ignore && titlesMap[iconName]) {
+              applyHTMLText(textContent, textStyle, {
+                featureName,
+                iconName,
+                text: titlesMap[iconName],
+                componentIndex: toolboxModel.componentIndex
+              });
+              if (!isVertical) {
+                adjustTitlePosition(path);
+              }
+            }
             api.enterEmphasis(this);
           }).on("mouseout", function() {
             if (featureModel.get(["iconStatus", iconName]) !== "emphasis") {
@@ -76664,7 +76731,10 @@ echarts.use([${seriesImportName}]);`);
         padding
       );
       group.add(makeBackground(group.getBoundingRect(), toolboxModel));
-      isVertical || group.eachChild(function(icon) {
+      if (!isVertical && !htmlTitle) {
+        group.eachChild(adjustTitlePosition);
+      }
+      function adjustTitlePosition(icon) {
         const titleText = icon.__title;
         const emphasisState = icon.ensureState("emphasis");
         const emphasisTextConfig = emphasisState.textConfig || (emphasisState.textConfig = {});
@@ -76672,10 +76742,11 @@ echarts.use([${seriesImportName}]);`);
         const emphasisTextState = textContent && textContent.ensureState("emphasis");
         if (emphasisTextState && !isFunction(emphasisTextState) && titleText) {
           const emphasisTextStyle = emphasisTextState.style || (emphasisTextState.style = {});
-          const rect = getBoundingRect(
-            titleText,
-            Text_default.makeFont(emphasisTextStyle)
-          );
+          if (htmlTitle) {
+            delete emphasisTextStyle.align;
+            delete emphasisTextConfig.position;
+          }
+          const rect = textContent.style.html ? textContent.getBoundingRect() : getBoundingRect(titleText, Text_default.makeFont(emphasisTextStyle));
           const offsetX = icon.x + group.x;
           const offsetY = icon.y + group.y + itemSize;
           let needPutOnTop = false;
@@ -76692,7 +76763,7 @@ echarts.use([${seriesImportName}]);`);
             emphasisTextStyle.align = "left";
           }
         }
-      });
+      }
     }
     updateView(toolboxModel, ecModel, api, payload) {
       each(this._features, function(feature) {
@@ -80968,16 +81039,17 @@ echarts.use([${seriesImportName}]);`);
       const data = timelineModel.getData();
       const labels = axis.getViewLabels();
       this._tickLabels = [];
-      each(labels, (labelItem) => {
+      each(labels, (labelItem, labelIndex) => {
         if (labelItem.tick.offInterval) {
           return;
         }
-        const dataIndex = labelItem.tick.value;
+        const tickValue = labelItem.tick.value;
+        const dataIndex = axis.type === "category" ? tickValue : labelIndex;
         const itemModel = data.getItemModel(dataIndex);
         const normalLabelModel = itemModel.getModel("label");
         const hoverLabelModel = itemModel.getModel(["emphasis", "label"]);
         const progressLabelModel = itemModel.getModel(["progress", "label"]);
-        const tickCoord = axis.dataToCoord(dataIndex);
+        const tickCoord = axis.dataToCoord(tickValue);
         const textEl = new Text_default({
           x: tickCoord,
           y: 0,
@@ -80992,6 +81064,32 @@ echarts.use([${seriesImportName}]);`);
         });
         textEl.ensureState("emphasis").style = createTextStyle(hoverLabelModel);
         textEl.ensureState("progress").style = createTextStyle(progressLabelModel);
+        if (timelineModel.ecModel.supportsHTMLText) {
+          const params = {
+            value: axis.type === "category" ? labelItem.rawLabel : tickValue,
+            text: labelItem.formattedLabel,
+            dataIndex,
+            currentIndex: timelineModel.getCurrentIndex()
+          };
+          const normalHTML = normalLabelModel.get("renderMode") === "html";
+          if (normalHTML) {
+            applyHTMLText(textEl, {
+              renderMode: "html",
+              htmlFormatter: normalLabelModel.get("htmlFormatter")
+            }, extend({ state: "normal" }, params));
+          }
+          each(["emphasis", "progress"], (state2) => {
+            const model = state2 === "emphasis" ? hoverLabelModel : progressLabelModel;
+            const renderMode = model.get("renderMode");
+            const htmlFormatter = model.get("htmlFormatter");
+            const style = textEl.states[state2].style;
+            if (renderMode === "richText") {
+              style.html = null;
+            } else if (htmlFormatter && (normalHTML || renderMode === "html")) {
+              style.html = resolveHTMLText(htmlFormatter, extend({ state: state2 }, params));
+            }
+          });
+        }
         group.add(textEl);
         enableHoverEmphasis(textEl);
         labelDataIndexStore(textEl).dataIndex = dataIndex;
@@ -83124,6 +83222,21 @@ echarts.use([${seriesImportName}]);`);
             defaultText: selectorItem.title
           }
         );
+        if (legendModel.ecModel.supportsHTMLText) {
+          const normalHTML = labelModel.get("renderMode") === "html";
+          const params = { type, text: selectorItem.title, componentIndex: legendModel.componentIndex };
+          if (normalHTML) {
+            applyHTMLText(labelText, {
+              renderMode: "html",
+              htmlFormatter: labelModel.get("htmlFormatter")
+            }, extend({ state: "normal" }, params));
+          }
+          const mode = emphasisLabelModel.get("renderMode");
+          const factory = emphasisLabelModel.get("htmlFormatter");
+          if (mode === "richText" || factory && (normalHTML || mode === "html")) {
+            labelText.ensureState("emphasis").style.html = mode === "richText" ? null : resolveHTMLText(factory, extend({ state: "emphasis" }, params));
+          }
+        }
         enableHoverEmphasis(labelText);
       });
     }
@@ -83682,7 +83795,7 @@ echarts.use([${seriesImportName}]);`);
         legendModel.get("pageButtonItemGap", true)
       );
       const contentRect = contentGroup.getBoundingRect();
-      const controllerRect = controllerGroup.getBoundingRect();
+      let controllerRect = controllerGroup.getBoundingRect();
       const showController = this._showController = contentRect[wh] > maxSize[wh];
       const contentPos = [-contentRect.x, -contentRect.y];
       if (!isFirstRender) {
@@ -83694,6 +83807,18 @@ echarts.use([${seriesImportName}]);`);
         legendModel.get("pageButtonGap", true),
         legendModel.get("itemGap", true)
       );
+      let measured;
+      if (showController && legendModel.ecModel.supportsHTMLText && legendModel.get(["pageTextStyle", "renderMode"]) === "html") {
+        containerGroup.__rectSize = Math.max(maxSize[wh] - controllerRect[wh] - pageButtonGap, 0);
+        measured = this._getPageInfo(legendModel);
+        this._updatePageInfoView(legendModel, measured);
+        if (controllerGroup.childOfName("pageText").style.html) {
+          box("horizontal", controllerGroup, legendModel.get("pageButtonItemGap", true));
+          controllerRect = controllerGroup.getBoundingRect();
+          controllerPos[0] = -controllerRect.x;
+          controllerPos[1] = -controllerRect.y;
+        }
+      }
       if (showController) {
         const pageButtonPosition = legendModel.get("pageButtonPosition", true);
         if (pageButtonPosition === "end") {
@@ -83733,7 +83858,9 @@ echarts.use([${seriesImportName}]);`);
         // updated immediately without animation, otherwise causes weird effect.
         showController ? legendModel : null
       );
-      this._updatePageInfoView(legendModel, pageInfo);
+      if (!measured || measured.pageCount !== pageInfo.pageCount || measured.pageIndex !== pageInfo.pageIndex || measured.pageNextDataIndex !== pageInfo.pageNextDataIndex || measured.pagePrevDataIndex !== pageInfo.pagePrevDataIndex) {
+        this._updatePageInfoView(legendModel, pageInfo);
+      }
       return mainRect;
     }
     _pageGo(to, legendModel, api) {
@@ -83767,6 +83894,15 @@ echarts.use([${seriesImportName}]);`);
         "text",
         isString(pageFormatter) ? pageFormatter.replace("{current}", current == null ? "" : current + "").replace("{total}", total == null ? "" : total + "") : pageFormatter({ current, total })
       );
+      if (pageText && pageFormatter && this._showController && legendModel.ecModel.supportsHTMLText) {
+        const model = legendModel.getModel("pageTextStyle");
+        if (model.get("renderMode") === "html") {
+          applyHTMLText(pageText, {
+            renderMode: "html",
+            htmlFormatter: model.get("htmlFormatter")
+          }, { current, total, text: pageText.style.text + "", componentIndex: legendModel.componentIndex });
+        }
+      }
     }
     /**
      *  contentPosition: Array.<number>, null when data item not found.
@@ -84924,13 +85060,14 @@ echarts.use([${seriesImportName}]);`);
       const displayables = this._displayables;
       const handleLabels = displayables.handleLabels;
       const orient = this._orient;
-      let labelTexts = ["", ""];
+      const textStyle = dataZoomModel.ecModel.supportsHTMLText && dataZoomModel.get("textStyle");
+      let dataWindow;
+      let scale3;
       if (dataZoomModel.get("showDetail")) {
         const axisProxy = dataZoomModel.findRepresentativeAxisProxy();
-        const scale3 = axisProxy.getAxisModel().axis.scale;
         if (axisProxy) {
+          scale3 = axisProxy.getAxisModel().axis.scale;
           const range = this._range;
-          let window2;
           if (nonRealtime) {
             let calcWinInput = { start: range[0], end: range[1] };
             const alignTo = getAlignTo(dataZoomModel, axisProxy);
@@ -84938,14 +85075,10 @@ echarts.use([${seriesImportName}]);`);
               const alignToWindow = alignTo.calculateDataWindow(calcWinInput).percentInverted;
               calcWinInput = { start: alignToWindow[0], end: alignToWindow[1] };
             }
-            window2 = axisProxy.calculateDataWindow(calcWinInput);
+            dataWindow = axisProxy.calculateDataWindow(calcWinInput);
           } else {
-            window2 = axisProxy.getWindow();
+            dataWindow = axisProxy.getWindow();
           }
-          labelTexts = [
-            formatLabel2(dataZoomModel, 0, window2, scale3),
-            formatLabel2(dataZoomModel, 1, window2, scale3)
-          ];
         }
       }
       const orderedHandleEnds = asc(this._handleEnds.slice());
@@ -84968,13 +85101,23 @@ echarts.use([${seriesImportName}]);`);
           ],
           barTransform
         );
-        handleLabels[handleIndex].setStyle({
+        const label = handleLabels[handleIndex];
+        const text = dataWindow ? formatLabel2(dataZoomModel, handleIndex, dataWindow, scale3) : "";
+        label.setStyle({
           x: textPoint[0],
           y: textPoint[1],
           verticalAlign: orient === HORIZONTAL ? "middle" : direction,
           align: orient === HORIZONTAL ? direction : "center",
-          text: labelTexts[handleIndex]
+          text
         });
+        if (dataWindow && textStyle && textStyle.renderMode === "html") {
+          applyHTMLText(label, textStyle, {
+            value: dataWindow.value[handleIndex],
+            text,
+            handleIndex,
+            componentIndex: dataZoomModel.componentIndex
+          });
+        }
       }
     }
     _onOverDataInfoTriggerArea(isOver) {
@@ -85867,6 +86010,22 @@ echarts.use([${seriesImportName}]);`);
       }
       this.doRender(visualMapModel, ecModel, api, payload);
     }
+    applyHTMLLabel(label, target, value, index) {
+      const model = this.visualMapModel;
+      const style = model.textStyleModel;
+      if (model.ecModel.supportsHTMLText && style.get("renderMode") === "html") {
+        applyHTMLText(label, {
+          renderMode: "html",
+          htmlFormatter: style.get("htmlFormatter")
+        }, {
+          componentIndex: model.componentIndex,
+          target,
+          index,
+          value: isArray(value) ? [value[0], value[1]] : value,
+          text: label.style.text
+        });
+      }
+    }
     /**
      * @protected
      */
@@ -86051,7 +86210,7 @@ echarts.use([${seriesImportName}]);`);
       );
       const orient = this._orient;
       const textStyleModel = this.visualMapModel.textStyleModel;
-      this.group.add(new Text_default({
+      const label = new Text_default({
         style: createTextStyle(textStyleModel, {
           x: position2[0],
           y: position2[1],
@@ -86059,7 +86218,9 @@ echarts.use([${seriesImportName}]);`);
           align: textStyleModel.get("align") || (orient === "horizontal" ? align : "center"),
           text
         })
-      }));
+      });
+      this.applyHTMLLabel(label, "end", text, 1 - endsIndex);
+      this.group.add(label);
     }
     _renderBar(targetGroup) {
       const visualMapModel = this.visualMapModel;
@@ -86404,14 +86565,20 @@ echarts.use([${seriesImportName}]);`);
             const minimumOffset = align === "left" || align === "top" ? (itemSize[0] - symbolSize) / 2 : (itemSize[0] - symbolSize) / -2;
             textPoint[1] += minimumOffset;
           }
+          const value = this._dataInterval[handleIndex];
           handleLabels[handleIndex].setStyle({
             x: textPoint[0],
             y: textPoint[1],
-            text: visualMapModel.formatValueText(this._dataInterval[handleIndex]),
+            text: visualMapModel.formatValueText(value),
             verticalAlign: "middle",
             align: isVertical ? this._applyTransform("left", barGroup) : "center"
           });
-          elInner(handleLabels[handleIndex]).hdlIdx = handleIndex;
+          const info = elInner(handleLabels[handleIndex]);
+          if (info.htmlValue !== value) {
+            this.applyHTMLLabel(handleLabels[handleIndex], "handle", value, handleIndex);
+            info.htmlValue = value;
+          }
+          info.hdlIdx = handleIndex;
           textPosPair[handleIndex] = new Point(textPoint[0], textPoint[1]);
           textRectPair[handleIndex] = handleLabels[handleIndex].getBoundingRect().clone();
           expandOrShrinkRect(textRectPair[handleIndex], HANDLE_LABEL_MERGE_MARGIN, false, true);
@@ -86470,6 +86637,7 @@ echarts.use([${seriesImportName}]);`);
         verticalAlign: isHorizontal ? align : "middle",
         align: isHorizontal ? "center" : align
       });
+      this.applyHTMLLabel(indicatorLabel, "indicator", textValue, 0);
       const indicatorNewProps = {
         x,
         y,
@@ -87195,12 +87363,12 @@ echarts.use([${seriesImportName}]);`);
       const silent = !visualMapModel.get("selectedMode");
       endsText && this._renderEndsText(
         thisGroup,
-        endsText[0],
+        viewData.firstEnd,
         itemSize,
         showLabel,
         itemAlign
       );
-      each(viewData.viewPieceList, function(item) {
+      each(viewData.viewPieceList, function(item, viewIndex) {
         const piece = item.piece;
         const itemGroup = new Group_default();
         itemGroup.onclick = bind(this._onItemClick, this, piece);
@@ -87215,7 +87383,7 @@ echarts.use([${seriesImportName}]);`);
         if (showLabel) {
           const visualState = this.visualMapModel.getValueState(representValue);
           const align = textStyleModel.get("align") || itemAlign;
-          itemGroup.add(new Text_default({
+          const label = new Text_default({
             style: createTextStyle(textStyleModel, {
               x: align === "right" ? -textGap : itemSize[0] + textGap,
               y: itemSize[1] / 2,
@@ -87228,13 +87396,20 @@ echarts.use([${seriesImportName}]);`);
               )
             }),
             silent
-          }));
+          });
+          this.applyHTMLLabel(
+            label,
+            "piece",
+            piece.value != null ? piece.value : piece.interval,
+            piece.index != null ? piece.index : viewIndex
+          );
+          itemGroup.add(label);
         }
         thisGroup.add(itemGroup);
       }, this);
       endsText && this._renderEndsText(
         thisGroup,
-        endsText[1],
+        viewData.lastEnd,
         itemSize,
         showLabel,
         itemAlign
@@ -87277,13 +87452,14 @@ echarts.use([${seriesImportName}]);`);
         return align;
       }
     }
-    _renderEndsText(group, text, itemSize, showLabel, itemAlign) {
+    _renderEndsText(group, index, itemSize, showLabel, itemAlign) {
+      const text = this.visualMapModel.get("text")[index];
       if (!text) {
         return;
       }
       const itemGroup = new Group_default();
       const textStyleModel = this.visualMapModel.textStyleModel;
-      itemGroup.add(new Text_default({
+      const label = new Text_default({
         style: createTextStyle(textStyleModel, {
           x: showLabel ? itemAlign === "right" ? itemSize[0] : 0 : itemSize[0] / 2,
           y: itemSize[1] / 2,
@@ -87291,27 +87467,34 @@ echarts.use([${seriesImportName}]);`);
           align: showLabel ? itemAlign : "center",
           text
         })
-      }));
+      });
+      this.applyHTMLLabel(label, "end", text, index);
+      itemGroup.add(label);
       group.add(itemGroup);
     }
     /**
      * @private
-     * @return {Object} {peiceList, endsText} The order is the same as screen pixel order.
+     * Order pieces and endpoints in screen pixel order.
      */
     _getViewData() {
       const visualMapModel = this.visualMapModel;
       const viewPieceList = map(visualMapModel.getPieceList(), function(piece, index) {
         return { piece, indexInModelPieceList: index };
       });
-      let endsText = visualMapModel.get("text");
       const orient = visualMapModel.get("orient");
       const inverse = visualMapModel.get("inverse");
-      if (orient === "horizontal" ? inverse : !inverse) {
+      const highFirst = orient === "horizontal" ? inverse : !inverse;
+      if (highFirst) {
         viewPieceList.reverse();
-      } else if (endsText) {
-        endsText = endsText.slice().reverse();
       }
-      return { viewPieceList, endsText };
+      const endsText = visualMapModel.get("text");
+      const reverse2 = endsText && !highFirst;
+      return {
+        viewPieceList,
+        endsText,
+        firstEnd: reverse2 ? endsText.length - 1 : 0,
+        lastEnd: reverse2 ? endsText.length - 2 : 1
+      };
     }
     _createItemSymbol(group, representValue, shapeParam, silent) {
       const itemSymbol = createSymbol(

@@ -1,5 +1,5 @@
 "use strict";
-// A real ECharts series owns each label. No absolutely positioned DOM overlay.
+// ECharts series and components own their labels. No absolutely positioned DOM overlay.
 (() => {
     const byId = (id) => document.getElementById(id);
     const el = (tag, cls, text = '') => {
@@ -26,7 +26,7 @@
     const chart = api.init(host, null, { renderer: 'canvas', devicePixelRatio: 2 });
     const palette = ['#5247dc', '#008572', '#cb6629', '#9961d9'];
     const splitLine = { lineStyle: { color: '#e6eaf3', type: 'dashed' } };
-    const scenes = ['edit', 'market', 'org', 'morph'];
+    const scenes = ['edit', 'market', 'org', 'morph', 'components'];
     let scene = '';
     let revision = 0;
     let timer = 0;
@@ -223,6 +223,75 @@
                         formatter: (p) => p.name + ' ' + shares[p.dataIndex] + '%' } }
             ] };
     }
+    // Each season updates one bar series. ECharts owns the zoom window, filters and pointer.
+    const seasons = ['春季', '夏季', '秋季', '冬季'];
+    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0') + ':00');
+    let season = 0;
+    function seasonTitle(index) {
+        season = index;
+        byId('metric').textContent = '每小时租车数 · ' + seasons[index];
+    }
+    chart.on('timelinechanged', event => {
+        if (scene === 'components')
+            seasonTitle(event.currentIndex);
+    });
+    chart.on('restore', () => { if (scene === 'components')
+        seasonTitle(0); });
+    function tagStyle(kind) {
+        return {
+            renderMode: 'html',
+            htmlFormatter({ text }, previous) {
+                const tag = previous || el('span', 'lab-tag lab-' + kind);
+                tag.textContent = text;
+                return tag;
+            }
+        };
+    }
+    function componentOption() {
+        seasonTitle(0);
+        summary.textContent = '共享单车 · 模拟数据';
+        const demand = [20, 13, 8, 11, 18, 71, 208, 565, 815, 532, 304, 374,
+            490, 392, 355, 409, 604, 893, 745, 503, 387, 276, 145, 58];
+        return {
+            timeline: {
+                axisType: 'category', data: seasons, bottom: 11, height: 57, left: 38, right: 38,
+                controlStyle: { show: false }, checkpointStyle: { color: palette[0], animation: !reduced.matches },
+                label: { interval: 0, position: 'bottom', renderMode: 'html',
+                    htmlFormatter({ text, dataIndex, currentIndex }, previous) {
+                        const tag = previous || el('span', 'lab-tag lab-season');
+                        tag.dataset.active = String(dataIndex === currentIndex);
+                        tag.textContent = text;
+                        return tag;
+                    } }
+            },
+            visualMap: {
+                type: 'piecewise', dimension: 1, orient: 'horizontal', left: 12, top: 14,
+                itemGap: 10, itemWidth: 10, itemHeight: 10, itemSymbol: 'circle', textGap: 4,
+                pieces: [
+                    { lt: 300, label: '<300', color: '#929de5' },
+                    { gte: 300, lt: 600, label: '300–599', color: palette[0] },
+                    { gte: 600, label: '600+', color: palette[1] }
+                ],
+                outOfRange: { color: '#e6eaf3' }, textStyle: tagStyle('band')
+            },
+            toolbox: { top: 13, right: 22, itemSize: 18, textStyle: tagStyle('tool'),
+                feature: { restore: { title: '重置' } } },
+            grid: { left: 48, right: 28, top: 78, bottom: 180, outerBoundsMode: 'none' },
+            xAxis: { type: 'category', data: hours, axisTick: { show: false },
+                axisPointer: { show: true, type: 'shadow', snap: true,
+                    label: { ...tagStyle('pointer'), show: true, margin: 28, padding: 0,
+                        color: '#3730a3', backgroundColor: 'transparent' } } },
+            yAxis: { type: 'value', min: 0, max: 1200, interval: 300,
+                splitLine: { lineStyle: { color: '#e6eaf3', type: 'dashed' } } },
+            dataZoom: { type: 'slider', xAxisIndex: 0, startValue: 5, endValue: 22, minValueSpan: 3,
+                left: 66, right: 66, bottom: 99, height: 24, handleLabel: { show: true },
+                textStyle: tagStyle('hour') },
+            series: [{ id: 'rides', type: 'bar', barMaxWidth: 54, itemStyle: { borderRadius: [6, 6, 0, 0] } }],
+            options: [1, 1.24, .89, .62].map(factor => ({
+                series: [{ id: 'rides', type: 'bar', data: demand.map(v => Math.round(v * factor)) }]
+            }))
+        };
+    }
     function schedule() {
         clearTimeout(timer);
         if (scene === 'market' && playing && !document.hidden) {
@@ -249,7 +318,7 @@
         }
     }
     function syncFallback(live) {
-        fallback.hidden = live || scene === 'market';
+        fallback.hidden = live || scene === 'market' || scene === 'components';
         if (fallback.hidden) {
             fallback.replaceChildren();
             return;
@@ -276,7 +345,7 @@
         save.disabled = true;
         host.setAttribute('aria-busy', 'true');
         const next = scene === 'edit' ? editOption() : scene === 'market' ? marketOption()
-            : scene === 'org' ? orgOption() : morphOption();
+            : scene === 'org' ? orgOption() : scene === 'components' ? componentOption() : morphOption();
         const duration = scene === 'market' ? 350 : scene === 'morph' ? 850 : 450;
         try {
             chart.setOption({ ...next, backgroundColor: '#fff', aria: { enabled: true,
@@ -338,6 +407,12 @@
             action('全部展开', () => { open.add(0).add(1).add(2); void render(); }, 'expand');
             action('收起', () => { open.clear(); void render(); }, 'collapse');
         }
+        else if (scene === 'components') {
+            heading('组件联动', '切换季节、拖动滑块或点击色阶。悬停在柱子和重置图标上查看标签。');
+            action('下一季', () => {
+                chart.dispatchAction({ type: 'timelineChange', currentIndex: (season + 1) % seasons.length });
+            }, 'next-season');
+        }
         else {
             heading('形态切换', '选中标签后切换图形。聚焦标签时，也可按左右方向键切换。');
             shapes.forEach((kind, i) => {
@@ -359,10 +434,14 @@
         a.click();
     };
     window.addEventListener('hashchange', switchScene);
-    window.addEventListener('resize', () => { chart.resize({ silent: true }); void render(); });
+    window.addEventListener('resize', () => {
+        chart.resize({ silent: true });
+        if (scene !== 'components')
+            void render();
+    });
     document.addEventListener('visibilitychange', schedule);
     window.addEventListener('pagehide', () => { clearTimeout(timer); revision++; });
-    window.addEventListener('pageshow', event => { if (event.persisted)
+    window.addEventListener('pageshow', event => { if (event.persisted && scene !== 'components')
         void render(); });
     switchScene();
 })();

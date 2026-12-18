@@ -44,6 +44,13 @@
   }
 
   function showChart() {
+    if (document.body.classList.contains('lab')) {
+      const scene = document.body.dataset.scene;
+      const styles = {edit:'input', market:'quote', org:'person', morph:'pill', components:'tag'};
+      locate(file === 'demo.css' ? '.lab-' + styles[scene] + ' {'
+        : 'function ' + (scene === 'components' ? 'component' : scene) + 'Option(');
+      return;
+    }
     if (file === 'native.ts') { locate('function settleNative('); return; }
     if (file === 'demo.css' && !document.body.classList.contains('mode-demo')) {
       const markers = { avoidance: '.station-tile {', people: '.cast-card {', stocks: '.stock-tile {', kpi: '.metric-card {',

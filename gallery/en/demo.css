@@ -468,6 +468,19 @@ button.counter:focus-visible { outline:3px solid #ffdb78; outline-offset:-4px }
 }
 
 /* Interactive HTML labels */
+.lab[data-scene=components] #chart { height: clamp(455px, 54vh, 555px) }
+.lab-tag {
+  display: inline-block; padding: 2px 7px; border-radius: 6px; background: #eef0f8;
+  color: #374260; font: 650 12px/18px system-ui, sans-serif; white-space: nowrap;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.lab-season[data-active=true], .lab-pointer { background: var(--accent); color: white }
+.lab-hour { background: #e0f7f2; color: #006b5c }
+.lab-tool { background: #242850; color: white }
+@media (max-width: 460px) {
+  .lab-tag { padding-inline: 4px; font-size: 11px }
+}
+
 header nav { flex-wrap: wrap; justify-content: flex-end; gap: 8px 16px }
 header .row { padding-block: 10px }
 header .brand { flex-shrink: 0 }
