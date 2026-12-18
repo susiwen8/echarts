@@ -100,7 +100,7 @@ const barTile = ({ data, state }) => {
 // Interactive options
 function interactiveOption(items) {
     return {
-        animation: false, backgroundColor: '#fff',
+        backgroundColor: '#fff',
         grid: { top: 64, bottom: 80, left: compact ? 42 : 72, right: compact ? 28 : 62, outerBoundsMode: 'none' },
         xAxis: {
             type: 'value', min: 3000, max: 24000, splitNumber: compact ? 4 : 7,
@@ -146,7 +146,7 @@ function componentOption(items) {
     const peak = items.reduce((a, b) => a.users > b.users ? a : b);
     const total = items.reduce((n, item) => n + item.users, 0);
     return {
-        animation: false, backgroundColor: '#fff',
+        backgroundColor: '#fff',
         title: {
             text: total.toLocaleString('en-US') + ' users', subtext: 'All channels',
             left: compact ? 10 : 26, top: 2, itemGap: 3,
@@ -203,7 +203,7 @@ function makeOption(type, items) {
         label: nativeLabel(type, item, index),
         itemStyle: { color: item.color }
     }));
-    const option = { animation: false, backgroundColor: '#fff' };
+    const option = { backgroundColor: '#fff' };
     const valueAxis = {
         type: 'value', axisLabel: { color: '#6c7690', margin: 12 },
         splitLine: { lineStyle: { color: '#e4e8f2', type: 'dashed' } }
@@ -257,7 +257,7 @@ function makeOption(type, items) {
         const radius = Math.max(42, Math.min(chart.getHeight() * .39, chart.getWidth() / 2 - 100));
         const total = items.reduce((sum, item) => sum + item.users, 0);
         option.series = [{
-                type: 'pie', data, radius: [radius * .66, radius],
+                type: 'pie', animationTypeUpdate: 'transition', animationDurationUpdate: 620, data, radius: [radius * .66, radius],
                 label: { position: 'outside' },
                 itemStyle: { borderWidth: 3, borderColor: '#fff', borderRadius: 6 },
                 labelLine: { length: compact ? 9 : 22, length2: compact ? 6 : 24 }
@@ -545,15 +545,24 @@ function nativeOption(type, items) {
     }
     return option;
 }
-async function renderExample(type, patch) {
-    const option = isScene(type) ? scenes.option(type, chart, html && supported, sceneBatch[type], focusedPerson)
-        : isSeries(type) ? { ...seriesExamples.option(type), animation: false, color: seriesExamples.colors }
-            : nativeOption(type, makeChannels(type));
-    chart.setOption(option, { notMerge: !patch });
-    return settleNative(chart, type, revision);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function transitions(type) {
+    return {
+        animation: !reducedMotion.matches && !isSeries(type) && type !== 'people' && type !== 'avoidance',
+        animationDuration: 0,
+        animationDurationUpdate: 620,
+        animationEasingUpdate: 'cubicInOut'
+    };
 }
-avoidance.bind(chart, zoom => void update(false, zoom));
-async function update(patch = false, zoom = false) {
+async function renderExample(type, kind) {
+    const option = isScene(type) ? scenes.option(type, chart, html && supported, sceneBatch[type], focusedPerson)
+        : isSeries(type) ? { ...seriesExamples.option(type), color: seriesExamples.colors }
+            : nativeOption(type, makeChannels(type));
+    chart.setOption({ ...option, ...transitions(type) }, { notMerge: kind === 'reset' });
+    return settleNative(chart, type, revision, kind === 'data' || kind === 'patch');
+}
+avoidance.bind(chart, zoom => void update(zoom ? 'zoom' : 'reset'));
+async function update(kind = 'reset') {
     const job = ++revision;
     resetLayout();
     const type = currentChart();
@@ -595,7 +604,7 @@ async function update(patch = false, zoom = false) {
     $('status').textContent = 'Rendering…';
     $('stats').textContent = '';
     try {
-        const result = zoom && type === 'avoidance' ? await settleNative(chart, type, job) : await renderExample(type, patch);
+        const result = kind === 'zoom' && type === 'avoidance' ? await settleNative(chart, type, job) : await renderExample(type, kind);
         if (job !== revision || result.mode === 'cancelled')
             return;
         const empty = type === 'avoidance' && html && supported && result.reason === 'empty';
@@ -639,7 +648,7 @@ button('richMode').onclick = () => {
     update();
 };
 button('again').onclick = () => update();
-button('patch').onclick = () => { changeFirst = !changeFirst; update(true); };
+button('patch').onclick = () => { changeFirst = !changeFirst; update('patch'); };
 button('change').onclick = () => {
     const type = currentChart();
     if (isScene(type))
@@ -648,7 +657,7 @@ button('change').onclick = () => {
         batch = 1 - batch;
         changeFirst = false;
     }
-    update();
+    update('data');
 };
 button('save').onclick = async () => {
     const job = revision;

@@ -236,7 +236,8 @@ const scenes = (() => {
                     return d.company ? d.name + '  ' + d.company + '\n' + d.price + '   ' + signed(d.pct) + '\nMarket cap  ' + d.value + ' billion USD'
                         : d.name + '  ' + signed(d.pct);
                 } }, series: [{
-                    type: 'treemap', data, top: 40, bottom: small ? 6 : 12, left: small ? 5 : 12, right: small ? 5 : 12,
+                    type: 'treemap', animation: !reducedMotion.matches, animationDurationUpdate: 620,
+                    animationEasing: 'cubicInOut', data, top: 40, bottom: small ? 6 : 12, left: small ? 5 : 12, right: small ? 5 : 12,
                     nodeClick: false, roam: false, visibleMin: 0, breadcrumb: { show: false },
                     levels: [{ upperLabel: { show: false }, itemStyle: { borderWidth: 0, gapWidth: 4, borderColor: backgrounds.stocks } },
                         { itemStyle: { borderWidth: 3, gapWidth: 3, borderColor: '#1a293e' } }],
@@ -342,7 +343,7 @@ const scenes = (() => {
             return avoidance.option(html);
         const width = chart.getWidth(), height = chart.getHeight();
         const scene = { people, stocks, kpi }[id]({ width, height, small: narrow(width), html, batch, focus });
-        return { ...scene, animation: false };
+        return scene;
     }
     return { info, backgrounds, option, narrow };
 })();
