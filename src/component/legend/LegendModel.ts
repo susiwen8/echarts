@@ -22,6 +22,7 @@ import Model from '../../model/Model';
 import {isNameSpecified} from '../../util/model';
 import ComponentModel from '../../model/Component';
 import {
+    HTMLTextOption, LegendHTMLParams,
     ComponentOption,
     BoxLayoutOptionMixin,
     BorderOptionMixin,
@@ -86,7 +87,7 @@ export interface LegendLineStyleOption extends ExtendPropertyType<LineStyleOptio
     inactiveWidth?: number
 }
 
-export interface LegendStyleOption {
+export interface LegendStyleOption extends HTMLTextOption<LegendHTMLParams> {
     /**
      * Icon of the legend items.
      * @default 'roundRect'

@@ -100,6 +100,8 @@ async function suite() {
     const root = document.getElementById('view');
     const native = 'content' in HTMLCanvasElement.prototype && typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function';
     await test(native);
+    await componentRegression(root, native, 'canvas');
+    await componentRegression(root, native, 'svg');
     if (native) {
         await seriesRegression(root);
         await reuseRegression(root);

@@ -2358,6 +2358,16 @@ class ECharts extends Eventful<ECEventDefinition> {
         bindRenderedEvent = function (zr: zrender.ZRenderType, ecIns: ECharts): void {
             zr.on('rendered', function (params: RenderedEventParam) {
 
+                // ARIA runs before painting. Only the painter knows which live nodes
+                // survived culling, fallback and layer changes in the current frame.
+                const model = ecIns._model;
+                if (model && model.htmlAriaRole && zr.painter && zr.painter.hasInteractiveHTMLText) {
+                    const role = zr.painter.hasInteractiveHTMLText() ? 'group' : 'img';
+                    if (role !== model.htmlAriaRole && zr.dom && zr.dom.getAttribute('role') === model.htmlAriaRole) {
+                        zr.dom.setAttribute('role', role);
+                        model.htmlAriaRole = role;
+                    }
+                }
                 ecIns.trigger('rendered', params);
                 // The canvas paint listener schedules the next render. Avoid a busy refresh loop.
                 if (zr.painter && zr.painter.hasPendingHTMLText && zr.painter.hasPendingHTMLText()) {

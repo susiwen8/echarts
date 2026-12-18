@@ -20,6 +20,7 @@
 import * as zrUtil from 'zrender/src/core/util';
 import * as modelUtil from '../../util/model';
 import {
+    HTMLTextOption, GraphicHTMLParams,
     ComponentOption,
     BoxLayoutOptionMixin,
     Dictionary,
@@ -164,8 +165,9 @@ export interface GraphicComponentImageOption
 //     style?: ImageStyleProps;
 // }
 export interface GraphicComponentTextOption
-    extends Omit<GraphicComponentDisplayableOption, 'textContent' | 'textConfig'>, TransitionOptionMixin<TextProps> {
-    type?: 'text';
+    extends Omit<GraphicComponentDisplayableOption, 'textContent' | 'textConfig'>,
+    TransitionOptionMixin<TextProps>, HTMLTextOption<GraphicHTMLParams> {
+    type?: 'text' | 'html';
     style?: TextStyleProps & TransitionOptionMixin<TextStyleProps>;
 
     keyframeAnimation?: ElementKeyframeAnimationOption<TextProps> | ElementKeyframeAnimationOption<TextProps>[];

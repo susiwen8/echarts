@@ -1463,6 +1463,34 @@ export interface LabelCommonOption<
     rich?: RichTextOption
 }
 
+/** DOM factories are only invoked on supported, non-SSR Canvas renderers. */
+export interface HTMLTextOption<P> {
+    renderMode?: 'richText' | 'html'
+    htmlFormatter?: (params: P, previous?: HTMLElement) => HTMLElement | null
+}
+
+export interface GraphicHTMLParams {
+    id: string
+    name: string
+    text: string
+    componentIndex: number
+}
+
+export interface AxisHTMLParams {
+    value: string | number
+    text: string
+    index: number
+    axisIndex: number
+    axisDim: string
+}
+
+export interface LegendHTMLParams {
+    name: string
+    text: string
+    selected: boolean
+    color: ColorString
+}
+
 export interface SeriesLabelOption<
     TCallbackDataParams extends CallbackDataParams = CallbackDataParams,
     TNuance extends {positionExtra: unknown} = {positionExtra: never}

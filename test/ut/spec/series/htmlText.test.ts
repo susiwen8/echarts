@@ -205,6 +205,38 @@ describe('HTML series labels', function () {
         expect(factory).not.toHaveBeenCalled();
     });
 
+    it('renders component factories only for supported Canvas charts', () => {
+        enable();
+        const factory = jest.fn(() => document.createElement('span'));
+        chart = createChart();
+        chart.setOption({
+            animation: false,
+            legend: {data: ['Flow'], renderMode: 'html', htmlFormatter: factory},
+            xAxis: {type: 'category', data: ['A'], axisLabel: {renderMode: 'html', htmlFormatter: factory}},
+            yAxis: {},
+            graphic: {elements: [{type: 'html', style: {text: 'Marker'}, htmlFormatter: factory}]},
+            series: [{name: 'Flow', type: 'bar', data: [1]}]
+        });
+        expect(leaves().length).toBe(3);
+        expect((chart.getOption().graphic as any[])[0].elements[0].style.html).toBeUndefined();
+    });
+
+    it('does not invoke component HTML factories during SVG SSR', () => {
+        enable();
+        const factory = jest.fn();
+        chart = init(null, null, {renderer: 'svg', ssr: true, width: 540, height: 360});
+        chart.setOption({
+            animation: false,
+            graphic: {elements: [{type: 'html', style: {text: 'Marker'}, htmlFormatter: factory}]},
+            xAxis: {type: 'category', data: ['A'], axisLabel: {renderMode: 'html', htmlFormatter: factory}},
+            yAxis: {},
+            legend: {data: ['Flow'], renderMode: 'html', htmlFormatter: factory},
+            series: [{name: 'Flow', type: 'bar', data: [1]}]
+        });
+        expect(chart.renderToSVGString()).toContain('Marker');
+        expect(factory).not.toHaveBeenCalled();
+    });
+
     it('preserves an explicit zero timeout and delegates null to the renderer default', () => {
         chart = createChart();
         const ready = jest.spyOn(chart.getZr(), 'whenHTMLTextReady').mockResolvedValue(true);

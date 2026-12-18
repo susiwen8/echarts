@@ -22,7 +22,7 @@ import { PathStyleProps } from 'zrender/src/graphic/Path';
 import { parse, stringify } from 'zrender/src/tool/color';
 import * as graphic from '../../util/graphic';
 import { enableHoverEmphasis } from '../../util/states';
-import {setLabelStyle, createTextStyle} from '../../label/labelStyle';
+import {setLabelStyle, createTextStyle, applyHTMLText} from '../../label/labelStyle';
 import {makeBackground} from '../helper/listComponent';
 import * as layoutUtil from '../../util/layout';
 import ComponentView from '../../view/Component';
@@ -467,7 +467,7 @@ class LegendView extends ComponentView {
         const textColor = isSelected
             ? textStyleModel.getTextColor() : legendItemModel.get('inactiveColor');
 
-        itemGroup.add(new graphic.Text({
+        const itemText = new graphic.Text({
             style: createTextStyle(textStyleModel, {
                 text: content,
                 x: textX,
@@ -476,7 +476,13 @@ class LegendView extends ComponentView {
                 align: textAlign,
                 verticalAlign: 'middle'
             }, {inheritColor: textColor})
-        }));
+        });
+        if (legendModel.ecModel.supportsHTMLText && legendItemModel.get('renderMode') === 'html') {
+            applyHTMLText(itemText, {
+                renderMode: 'html', htmlFormatter: legendItemModel.get('htmlFormatter')
+            }, {name, text: content, selected: isSelected, color: textColor});
+        }
+        itemGroup.add(itemText);
 
         // Add a invisible rect to increase the area of mouse hover
         const hitRect = new graphic.Rect({

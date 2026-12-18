@@ -75,7 +75,7 @@
   },
   "dependencies": {
     "tslib": "2.3.0",
-    "zrender": "git+https://github.com/susiwen8/zrender.git#c6e4347db154adc93321fcf2e6154acdf48ddd96"
+    "zrender": "git+https://github.com/susiwen8/zrender.git#3efa205a6cdfb36d4c8bf4bee7c0203f7105f79f"
   },
   "devDependencies": {
     "@babel/code-frame": "7.10.4",

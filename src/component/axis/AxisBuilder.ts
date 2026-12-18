@@ -26,7 +26,7 @@ import {
 } from 'zrender/src/core/util';
 import * as graphic from '../../util/graphic';
 import {getECData} from '../../util/innerStore';
-import {createTextStyle} from '../../label/labelStyle';
+import {applyHTMLText, createTextStyle} from '../../label/labelStyle';
 import Model from '../../model/Model';
 import {isRadianAroundZero, remRadian} from '../../util/number';
 import {createSymbol, normalizeSymbolOffset} from '../../util/symbol';
@@ -1463,6 +1463,14 @@ function buildAxisLabel(
             })
         });
 
+        if (axisModel.ecModel.supportsHTMLText && itemLabelModel.get('renderMode') === 'html') {
+            applyHTMLText(textEl, {
+                renderMode: 'html', htmlFormatter: itemLabelModel.get('htmlFormatter')
+            }, {
+                value: axis.type === 'category' ? rawLabel : tickValue,
+                text: formattedLabel, index, axisIndex: axisModel.componentIndex, axisDim: axis.dim
+            });
+        }
         textEl.anid = 'label_' + tickValue;
 
         const inner = getLabelInner(textEl);

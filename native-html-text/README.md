@@ -55,9 +55,9 @@ if (await chart.whenHTMLTextReady()) {
 - 使用 series.label 的共享 setLabelStyle 流程，默认标签行为保持不变。htmlFormatter 收到系列格式化参数，首次调用需返回新的、未挂载的 HTMLElement，后续可返回传入的 previous 节点。返回 null 时使用现有 formatter。字符串不作为 HTML 解析，外部文本请用 textContent 写入。
 - ZRender Text 保留宿主定位和布局接口，创建可直接绘制的 HTMLText 子图元。也可以通过 echarts.graphic.HTMLText 单独创建叶子。固定 width、height 能避免同步 DOM 测量。未指定的宽高会随内容变化更新图元和父文本的边界。需要重新计算全图避让时仍应触发图表布局。
 - SVG、SSR 和缺少浏览器 API 时不会调用 HTML 工厂。首帧可能短暂显示普通文字。每个 DOM 节点归属一个实际 Canvas，交互元素宜放在最上层，其他图层可能截获事件。
-- setOption 或状态切换后可等待 chart.whenHTMLTextReady(timeoutMs)，默认 2500 毫秒，包含 lazyUpdate 和 silent 更新等待时间。finished 会等待当前 HTML 首次绘制。返回值表示当前绘制是否完成，回退后没有等待项也会返回 true。超时或首次原生绘制失败返回 false。动画、异步字体和外部图片需另外等待。
+- setOption 或状态切换后可等待 chart.whenHTMLTextReady(timeoutMs)，默认 2500 毫秒，包含 lazyUpdate 和 silent 更新等待时间。finished 会等待当前 HTML 首次绘制。返回值表示当前绘制是否完成，回退后没有等待项也会返回 true。超时或首次原生绘制失败返回 false。若就绪检查时文档正在加载字体，会等待字体加载后的重绘。后续动画、尚未发起的字体请求和外部图片需单独等待。
 - 含 HTML 的画布导出会合成已有图层。提高导出倍率不会额外增加原始像素细节，建议初始化时指定目标倍率。
-- 当前覆盖普通系列标签，未扩展 axisLabel、图例和通用富文本语法。暂不支持渐进渲染和虚拟图层交互。
+- 支持常规系列标签、AxisBuilder 生成的轴刻度、图例条目、graphic、custom 和附加 textContent。原有富文本语法不变。暂不支持渐进渲染和虚拟图层交互。
 
 ## 增量更新与交互状态
 
@@ -149,3 +149,40 @@ const chart = echarts.init(dom, null, {
 位图模式按 DPR 缓存，最多使用一张与标签层等大的图集，超过 16 兆像素时跳过图集。放不下的标签、旋转缩放、裁剪、DOM 内容变化或几何更新 API 不可用时，可回到原生绘制。标签透明度沿用原配置。缓存和 Canvas 上下文提示可能影响文字抗锯齿与亚像素显示，建议对目标浏览器实测。关闭 interactive 后，原生 DOM 节点会被设为 inert。
 
 [性能基准页](./benchmark.html) 可选择整组平移、相邻标签反向移动、仅移动一个标签，对比 richText、默认 HTML、整层缓存、交互图集和纯展示图集。移动帧率只统计 20 帧已有图元的更新。首次绘制、三次 setOption 更新中位数与内存单独列出。跨设备结果会有差异。
+
+## 图形、刻度和图例
+
+`graphic.elements`、`custom.renderItem` 以及两者的 `textContent` 支持 `type: 'html'`。
+它是带原生文字回退的 Text。等价写法是 `type: 'text', renderMode: 'html'`。
+始终通过 `style.text` 提供回退内容，选择不同图元类型时按 ECharts 的规则替换元素。
+坐标轴和图例使用 `renderMode: 'html'`，普通 `formatter` 继续负责文字回退。
+仅向可信的 DOM 工厂传入数据，使用 `textContent` 写入不可信文字。
+
+```ts
+const annotation = {
+    id: 'station',
+    type: 'html' as const,
+    left: 16, top: 16,
+    style: {text: 'Station'},
+    htmlFormatter({text}: {text: string}, previous?: HTMLElement) {
+        const node = previous || document.createElement('button');
+        node.textContent = text;
+        return node;
+    }
+};
+```
+
+| 入口 | htmlFormatter 的首个参数 |
+| --- | --- |
+| graphic 及附加文字 | id、name、text、componentIndex |
+| custom 及附加文字 | 当前系列 getDataParams 的结果 |
+| axisLabel | value、text、index、axisDim、axisIndex |
+| legend | name、text、selected、color |
+
+仅在支持的 Canvas 上调用工厂。返回 null、非法值或抛错时显示回退文本。
+同一文本图元沿用同一工厂时，可从第二个参数复用节点。刻度及图例会随组件重建，不能依赖它们保持输入状态。
+使用显式的 lang、dir 和 bdi 配置多语言内容。HTML 轴标签仍受 ECharts 的间隔、边界和重叠策略影响。
+动态内容改变尺寸后需要按需触发图表整体重排。
+
+开启 aria.label 后，交互式 HTML 图层存在时容器使用 group 并保留图表描述。
+纯文字或 inert 图表继续使用 img。实际朗读情况需在目标平台的屏幕阅读器中验证。

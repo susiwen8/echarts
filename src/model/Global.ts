@@ -200,6 +200,8 @@ class GlobalModel extends Model<ECUnitOption> {
 
     // Set by the chart so SVG/SSR never invoke DOM label factories.
     supportsHTMLText: boolean;
+    // Only change roles owned by the aria component.
+    htmlAriaRole?: 'img' | 'group';
 
     init(
         option: ECBasicOption,

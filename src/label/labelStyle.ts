@@ -22,6 +22,7 @@ import { Dictionary } from 'zrender/src/core/types';
 import Element, { ElementTextConfig } from 'zrender/src/Element';
 import Model from '../model/Model';
 import {
+    HTMLTextOption,
     LabelOption,
     SeriesLabelOption,
     CallbackDataParams,
@@ -190,6 +191,47 @@ function getLabelText<TLabelDataIndex>(
     }
     return statesText;
 }
+// Text style objects can be replaced by transitions. Keep factory ownership
+// on the text instance and never store live nodes in the ECharts option.
+const htmlTextOwner = makeInner<{
+    factory?: HTMLTextOption<unknown>['htmlFormatter']
+    node?: HTMLElement
+    revision?: number
+}, ZRText>();
+
+export function applyHTMLText<P>(
+    text: ZRText,
+    option: HTMLTextOption<P>,
+    params: P,
+    htmlType?: boolean
+) {
+    const owner = htmlTextOwner(text);
+    const factory = option.htmlFormatter;
+    const previous = owner.factory === factory ? owner.node : null;
+    if ((option.renderMode === 'html' || (htmlType && option.renderMode == null)) && isFunction(factory)) {
+        try {
+            const node = previous ? factory(params, previous) : factory(params);
+            if (node instanceof HTMLElement && (!node.parentNode || node === previous)) {
+                owner.factory = factory;
+                owner.node = node;
+                owner.revision = (owner.revision || 0) + 1;
+                text.setStyle({html: node, htmlRevision: owner.revision});
+                return;
+            }
+        }
+        catch (e) {
+            if (__DEV__) {
+                warn('HTML text factory failed. Using plain text.');
+            }
+        }
+    }
+    if (owner.node) {
+        owner.factory = null;
+        owner.node = null;
+        text.setStyle('html', null);
+    }
+}
+
 interface HTMLLabelEntry {
     factory: SeriesLabelOption['htmlFormatter']
     key: string | number

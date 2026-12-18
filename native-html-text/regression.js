@@ -356,3 +356,78 @@ async function stateRegression(root) {
         chart.dispose();
     }
 }
+
+async function componentRegression(root, native, renderer) {
+    const chart = echarts.init(root, null, {renderer});
+    const enabled = native && renderer === 'canvas';
+    const seen = [];
+    const factory = kind => (p, previous) => {
+        seen.push(kind);
+        const node = previous || document.createElement(kind === 'graphic' ? 'button' : 'span');
+        node.dataset.kind = kind;
+        node.dir = 'auto';
+        node.textContent = kind === 'axis' ? p.text : kind + ' Station ' + (p.name || p.text || '');
+        node.style.cssText = 'display:flex;align-items:center;white-space:normal;font:14px sans-serif';
+        return node;
+    };
+    const label = kind => ({renderMode:'html', htmlFormatter:factory(kind)});
+    const custom = label('custom'), attached = label('custom-attached');
+    const graphic = factory('graphic');
+    const option = {
+        animation:false, aria:{enabled:true, label:{description:'Stations'}},
+        legend:{data:['Flow'], ...label('legend')},
+        grid:{bottom:80},
+        xAxis:{type:'category', data:['محطة (A) ١٢', '東京駅 07'], axisLabel:{interval:0, ...label('axis')}},
+        yAxis:{max:120},
+        graphic:{elements:[
+            {id:'card',type:'html',left:10,top:10,style:{text:'Graphic fallback'},htmlFormatter:graphic},
+            {id:'pin',type:'circle',shape:{cx:555,cy:65,r:6},textConfig:{position:'bottom'},
+                textContent:{type:'text', ...label('attached'), style:{text:'Attached fallback'}}}
+        ]},
+        series:[
+            {type:'bar',name:'Flow',data:[45,60]},
+            {type:'custom',coordinateSystem:'none',data:[12],renderItem:()=>({
+                type:'group',children:[
+                    {type:'html',x:100,y:95,style:{text:'Custom fallback'},...custom},
+                    {type:'rect',shape:{x:300,y:180,width:12,height:10},textConfig:{position:'top'},
+                        textContent:{type:'text',style:{text:'Custom attached fallback'},...attached}}
+                ]
+            })}
+        ]
+    };
+    try {
+        chart.setOption(option);
+        check(await chart.whenHTMLTextReady(), renderer + ' component ready');
+        if (!enabled) {
+            const content = renderer === 'svg' ? root.textContent : chart.getZr().storage.getDisplayList()
+                .filter(el=>el.type==='tspan').map(el=>el.style.text).join(' ');
+            check(!seen.length && !root.querySelector('[drawable]')
+                && ['Graphic fallback','Custom fallback','Attached fallback','Custom attached fallback']
+                    .every(s=>content.includes(s)), renderer + ' component text fallback');
+            return;
+        }
+        const get = kind=>root.querySelector('canvas [data-kind="'+kind+'"]');
+        for (const kind of ['graphic','attached','axis','legend','custom','custom-attached']) {
+            check(!!get(kind), kind + ' mounted in canvas');
+        }
+        check(get('legend').textContent.includes('Flow'), 'legend name');
+        const ticks = Array.from(root.querySelectorAll('canvas [data-kind="axis"]'));
+        check(ticks.length===2 && ticks.some(el=>getComputedStyle(el).direction==='rtl')
+            && ticks.some(el=>el.textContent.includes('東京駅')), 'Bidi and CJK tick labels');
+        check(root.getAttribute('role')==='group' && root.getAttribute('aria-label')==='Stations',
+            'ARIA label and child semantics');
+        const button = get('graphic');
+        button.focus();
+        chart.setOption({graphic:{elements:[{id:'card',type:'html',style:{text:'Updated'}, htmlFormatter:graphic}]}});
+        check(await chart.whenHTMLTextReady() && button===get('graphic') && document.activeElement===button
+            && button.textContent.includes('Updated'), 'graphic preserves focus');
+        chart.setOption({animation:false,aria:{enabled:true},xAxis:{},yAxis:{},
+            series:[{type:'line',data:[[1,2]]}]},{notMerge:true});
+        check(await chart.whenHTMLTextReady() && !button.isConnected && root.getAttribute('role')==='img',
+            'text-only chart restores image semantics');
+    } finally {
+        chart.dispose();
+        root.removeAttribute('role');
+        root.removeAttribute('aria-label');
+    }
+}
